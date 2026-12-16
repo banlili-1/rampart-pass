@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>世界地图验收</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #1c2a1e; font-family: Consolas, monospace; }
+  iframe { display: block; width: 100vw; height: 82vh; border: 0; }
+  #out {
+    padding: 8px 12px; background: rgba(10, 18, 12, .92); color: #eaf7dd;
+    font-size: 12px; line-height: 1.55; white-space: pre-wrap; border-top: 1px solid #5c8a4f;
+  }
+</style>
+</head>
+<body>
+<iframe id="fr" src="../index.html"></iframe>
+<div id="out">running...</div>
+<textarea id="mirror" readonly style="width:98%;height:120px"></textarea>
+<script type="module">
+const out = document.getElementById('out');
+const lines = [];
+const log = (k, v) => { lines.push(k + ': ' + v); const txt = lines.join('\n'); out.textContent = txt; document.getElementById('mirror').value = txt; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fr = document.getElementById('fr');
+
+// 预置存档：前三关已通关（解锁链到第 4 关），lastStage=canyon
+const SAVE = {
+  stars: { 'pass|normal': 3, 'meadow|normal': 2, 'canyon|normal': 1 },
+  cleared: { pass: true, meadow: true, canyon: true },
+  unlocked: { pass: true, meadow: true, canyon: true, pass_dusk: true },
+  achievements: {}, bestEndless: {},
+  settings: { lang: 'zh', sound: false, volume: 0.5 },
+  stats: { runs: 3, wins: 3 },
+  lastStage: 'canyon',
+};
+
+let round = 0;
+fr.addEventListener('load', async () => {
+  round++;
+  if (round === 1) {
+    // 第一遍：注入存档后重载
+    try { fr.contentWindow.localStorage.setItem('rampart-pass-save-v1', JSON.stringify(SAVE)); } catch (e) {}
+    fr.src = fr.src; // reload
+    return;
+  }
+  await sleep(1500);
+  const win = fr.contentWindow;
+  const doc = fr.contentDocument;
+  try {
+    if (!win.__rampart) { log('FATAL', '__rampart missing'); return; }
+    const { ui } = win.__rampart;
+    const wm = ui.worldmap;
+    log('worldmap instance', !!wm);
+    log('nodes', wm.nodes.length);
+    log('canvas in container', doc.querySelectorAll('#worldmap canvas').length);
+    log('selected@init(=lastStage)', ui.selectedMapId);
+    const n3 = wm.nodes[2];
+    log('init scroll near canyon', Math.abs(n3.x * wm.scale - wm.scroll - wm.cw / 2) < wm.cw ? 'OK' : 'CHECK(' + Math.round(wm.scroll) + ')');
+    log('stars node1', wm.stages[0].stars, '| unlocked node4', wm.stages[3].unlocked, '| unlocked node9', wm.stages[8].unlocked);
+    // 模拟拖拽（Pointer 事件）：向右拖 → scroll 减小（初始定位已接近右端）
+    const c = wm.canvas;
+    const rect = c.getBoundingClientRect();
+    const cy = rect.top + rect.height / 2;
+    const fire = (type, x) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: x, clientY: cy }));
+    const s0 = wm.scroll;
+    fire('pointerdown', rect.left + rect.width / 2);
+    for (let i = 1; i <= 10; i++) fire('pointermove', rect.left + rect.width / 2 + i * 40);
+    fire('pointerup', rect.left + rect.width / 2 + 400);
+    await sleep(900);
+    log('drag+inertia scroll', Math.round(s0) + ' -> ' + Math.round(wm.scroll) + (wm.scroll < s0 ? ' OK' : ' FAIL'));
+    // wheel
+    const w0 = wm.scroll;
+    c.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -400 }));
+    await sleep(50);
+    log('wheel scroll', Math.round(w0) + ' -> ' + Math.round(wm.scroll) + (wm.scroll < w0 ? ' OK' : ' FAIL'));
+    // 点击可挑战节点 4（pass_dusk，已解锁未通关）
+    const n4 = wm.nodes[3];
+    wm.scroll = clamp(n4.x * wm.scale - wm.cw / 2, 0, wm.maxScroll);
+    wm.vel = 0;
+    await sleep(80);
+    const sx4 = rect.left + n4.x * wm.scale - wm.scroll;
+    const sy4 = rect.top + n4.y * wm.scale;
+    const t4 = doc.elementFromPoint(sx4, sy4);
+    log('hit node4 element', t4 ? (t4.className.baseVal !== undefined ? t4.className.baseVal : t4.className) : 'null');
+    t4.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 2, clientX: sx4, clientY: sy4 }));
+    t4.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2, clientX: sx4, clientY: sy4 }));
+    await sleep(200);
+    log('selected@after-node4-click', ui.selectedMapId + (ui.selectedMapId === 'pass_dusk' ? ' OK' : ' FAIL'));
+    // 点击锁定节点 9（未解锁）→ 不切换
+    const n9 = wm.nodes[8];
+    wm.scroll = clamp(n9.x * wm.scale - wm.cw / 2, 0, wm.maxScroll);
+    wm.vel = 0;
+    await sleep(80);
+    const sx9 = rect.left + n9.x * wm.scale - wm.scroll;
+    const sy9 = rect.top + n9.y * wm.scale;
+    const t9 = doc.elementFromPoint(sx9, sy9);
+    log('hit node9 element', t9 ? 'canvas' : 'null');
+    if (t9) {
+      t9.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 3, clientX: sx9, clientY: sy9 }));
+      t9.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 3, clientX: sx9, clientY: sy9 }));
+    }
+    await sleep(200);
+    log('selected@after-locked-click', ui.selectedMapId + (ui.selectedMapId === 'pass_dusk' ? ' OK(locked)' : ' FAIL'));
+    // 语言切换
+    ui.setLang('en');
+    log('node1 name@en', wm.stages[0].en + ' lang=' + wm.lang);
+    ui.setLang('zh');
+    log('DONE', 'OK');
+    document.title = 'WORLDMAP_OK';
+  } catch (e) {
+    log('ERROR', e && e.stack || e);
+    document.title = 'WORLDMAP_ERR';
+  }
+});
+</script>
+</body>
+</html>

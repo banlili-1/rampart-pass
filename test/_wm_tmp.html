@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>wm tmp shot</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #111; overflow: hidden; }
+  #wrap { position: absolute; left: 0; top: 0; }
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<script type="module">
+import { WorldMap } from '../js/worldmap.js';
+const q = new URLSearchParams(location.search);
+const x = +(q.get('x') || 0);
+const W = +(q.get('w') || 1280), H = +(q.get('h') || 720);
+const mode = q.get('mode') || 'play';
+const lang = q.get('lang') || 'zh';
+const wrap = document.getElementById('wrap');
+wrap.style.width = W + 'px';
+wrap.style.height = H + 'px';
+const NAMES = ['烽火隘口','麦风农庄','赤岩峡谷','暮色林地','雨泽湖畔','熔炉谷','围城营地','终焉火山口','月夜林哨','双王平原','余烬隘口','峰顶黎明城堡','雪岭关隘','红沼泽','黄沙古道','极夜加冕'];
+const EN = ['Ember Pass','Wheatwind Farm','Redrock Canyon','Duskwood Post','Mistlake Mill','Furnace Vale','Siege Camp','Doom Crater','Moonlit Watch','Twin Kings Field','Ember Gate','Dawnspire Castle','Frostgate Pass','Crimson Marsh','Dune Road','Polar Night'];
+const stages = [];
+for (let i = 0; i < 16; i++) {
+  let unlocked = i < 6, cleared = i < 5, stars = i < 5 ? [3, 3, 2, 1, 2][i] : 0;
+  if (mode === 'all') { unlocked = true; cleared = i < 15; stars = i < 15 ? (i % 3) + 1 : 0; }
+  if (mode === 'first') { unlocked = i === 0; cleared = false; stars = 0; if (i === 0) stars = 0; }
+  if (mode === 'locked') { unlocked = false; cleared = false; stars = 0; }
+  stages.push({ id: 's' + i, ord: i + 1, name: NAMES[i], en: EN[i], difficulty: (i % 4) + 1, unlocked, cleared, stars, isLast: i === 15 });
+}
+if (mode === 'first') { stages[0].unlocked = true; stages[0].cleared = false; stages[0].stars = 0; }
+if (mode === 'first') { stages[0].unlocked = true; }
+let t0 = performance.now();
+const wm = new WorldMap(wrap, { stages, selectedId: q.get('sel') || 's0', lang, onSelect: () => {} });
+window.__wm = wm;
+wm._ro && wm._ro.disconnect(); wm._paused = true; wm._hidden = true;
+// force bake synchronously for timing
+const tb0 = performance.now();
+wm._bake();
+const bakeMs = performance.now() - tb0;
+wm._baked = wm._baked;
+wm._located = true;
+wm.scale = Math.min(0.62, Math.max(0.3, H / 1080));
+wm.cw = W; wm.ch = H;
+wm.maxScroll = Math.max(0, 6400 * wm.scale - W);
+let DBG = '';
+if (q.get('node') !== null) {
+  // 近景检视：直接从烘焙层裁切节点周边放大绘制，并叠加动态徽章
+  const nd = wm.nodes[+q.get('node')];
+  const z = +(q.get('zoom') || 1.5);
+  const dx = +(q.get('dx') || 0), dy = +(q.get('dy') || 0);
+  const vw = W / z, vh = H / z;
+  const sx = Math.max(0, Math.min(6400 - vw, nd.x - vw / 2 + dx));
+  const sy = Math.max(0, Math.min(1080 - vh, nd.y - vh / 2 + dy));
+  DBG = JSON.stringify({W,H,z,vw,vh,sx,sy,ndx:nd.x,ndy:nd.y,qh:q.get('h')});
+  { const bg = wm._baked.getContext('2d'); const pts=[[1980,40],[1980,100],[1980,200],[1980,300],[1980,330],[1980,400],[1980,470]]; DBG += ' ' + pts.map(p=>p.join(',')+':'+Array.from(bg.getImageData(p[0],p[1],1,1).data).slice(0,3).join('/')).join(' | '); }
+  const ctx = wm.ctx;
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(wm._baked, sx, sy, vw, vh, 0, 0, W, H);
+  wm.scale = z; wm.scroll = sx * z; wm.cw = W; wm.ch = H; wm._t = 1.2;
+  ctx.save(); ctx.translate(0, -sy * z);
+  for (const n of wm.nodes) {
+    const px = n.x * z - wm.scroll;
+    if (px > -200 && px < W + 200) wm._drawNode(ctx, n, z);
+  }
+  ctx.restore();
+  { const cc = ctx.getImageData(600, 30, 1, 1).data; const c2 = ctx.getImageData(600, 300, 1, 1).data; const c3 = ctx.getImageData(300, 30, 1, 1).data; DBG += ' canvasPx 600,30=' + [cc[0],cc[1],cc[2]].join('/') + ' 600,300=' + [c2[0],c2[1],c2[2]].join('/') + ' 300,30=' + [c3[0],c3[1],c3[2]].join('/'); }
+  wm._stop();
+} else {
+wm.scroll = Math.min(wm.maxScroll, Math.max(0, x));
+wm.resize = () => {};
+wm._render();
+wm._stop();
+}
+// 2nd render to verify
+const tb1 = performance.now();
+wm._bake();
+const bakeMs2 = performance.now() - tb1;
+const info = { bakeMs: +bakeMs.toFixed(1), bakeMs2: +bakeMs2.toFixed(1), scale: +wm.scale.toFixed(3), maxScroll: Math.round(wm.maxScroll), scroll: Math.round(wm.scroll) };
+document.title = 'BAKE ' + JSON.stringify(info);
+const pre = document.createElement('pre');
+pre.id = 'info';
+pre.style.cssText = 'position:fixed;left:4px;top:4px;margin:0;color:#fff;font:bold 22px monospace;white-space:pre-wrap;word-break:break-all;max-width:92%;background:rgba(0,0,0,.8);padding:4px 8px;z-index:9;display:' + (q.get('hud') ? 'block' : 'none');
+pre.textContent = DBG + '\n' + document.title;
+document.body.appendChild(pre);
+window.__info = info;
+</script>
+</body>
+</html>

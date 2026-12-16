@@ -1,0 +1,252 @@
+{
+  "at": "2026-12-16T09:05:40.178Z",
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "sec": 10,
+  "cases": {
+    "menuIdle": {
+      "label": "menu-idle",
+      "wallSec": 10,
+      "loop": {
+        "idle": true,
+        "rafId": 0,
+        "k": 1,
+        "halfRate": false,
+        "ivEma": 16.7,
+        "renders": 0,
+        "skipped": 0,
+        "frames": 0
+      },
+      "render": {
+        "n": 0,
+        "fps": 0,
+        "msPerCall": 0,
+        "msPerSec": 0,
+        "cpuPct": 0
+      },
+      "update": {
+        "n": 0,
+        "fps": 0,
+        "msPerCall": 0,
+        "msPerSec": 0,
+        "cpuPct": 0
+      },
+      "ui": {
+        "n": 40,
+        "fps": 4,
+        "msPerCall": 0.025,
+        "msPerSec": 0.1,
+        "cpuPct": 0
+      },
+      "worldmap": {
+        "n": 123,
+        "fps": 12.3,
+        "msPerCall": 0.458,
+        "msPerSec": 5.6,
+        "cpuPct": 0.6
+      },
+      "mainFrames": 0,
+      "phase": "menu",
+      "wave": 0,
+      "enemies": 0,
+      "towers": 0,
+      "lowFx": false,
+      "ema": 0,
+      "wmRafPaused": false,
+      "canvas": {
+        "w": 1280,
+        "h": 720,
+        "cssW": 1280,
+        "cssH": 720
+      },
+      "wmCanvas": {
+        "w": 994,
+        "h": 280
+      },
+      "rafIv": {
+        "n": 162,
+        "avg": 61.6,
+        "p50": 49.8,
+        "p95": 150.9
+      },
+      "cdp": {
+        "taskMsPerSec": 15.1,
+        "busyPct": 1.5,
+        "scriptMsPerSec": 6.9,
+        "scriptPct": 0.7,
+        "layoutMsPerSec": 0,
+        "styleMsPerSec": 0,
+        "jsHeapMB": 3.86
+      }
+    },
+    "menuDrag": {
+      "sec": 1.29,
+      "wmFps": 11.6,
+      "wmMsPerCall": 0.52,
+      "mainFrames": 0,
+      "scroll": 323
+    },
+    "phase0": {
+      "phase": "wave",
+      "wave": 1,
+      "enemies": 13,
+      "towers": 6
+    },
+    "combat": {
+      "label": "combat",
+      "wallSec": 10,
+      "loop": {
+        "idle": false,
+        "rafId": 744,
+        "k": 2,
+        "halfRate": true,
+        "ivEma": 42.25,
+        "renders": 106,
+        "skipped": 81,
+        "frames": 187
+      },
+      "render": {
+        "n": 94,
+        "fps": 9.4,
+        "msPerCall": 6.91,
+        "msPerSec": 64.9,
+        "cpuPct": 6.5
+      },
+      "update": {
+        "n": 175,
+        "fps": 17.5,
+        "msPerCall": 0.434,
+        "msPerSec": 7.6,
+        "cpuPct": 0.8
+      },
+      "ui": {
+        "n": 175,
+        "fps": 17.5,
+        "msPerCall": 0.067,
+        "msPerSec": 1.2,
+        "cpuPct": 0.1
+      },
+      "worldmap": {
+        "n": 0,
+        "fps": 0,
+        "msPerCall": 0,
+        "msPerSec": 0,
+        "cpuPct": 0
+      },
+      "mainFrames": 175,
+      "phase": "wave",
+      "wave": 1,
+      "enemies": 5,
+      "towers": 6,
+      "lowFx": false,
+      "ema": 5.36,
+      "wmRafPaused": true,
+      "canvas": {
+        "w": 1280,
+        "h": 720,
+        "cssW": 1280,
+        "cssH": 720
+      },
+      "wmCanvas": {
+        "w": 240,
+        "h": 220
+      },
+      "rafIv": {
+        "n": 174,
+        "avg": 57.2,
+        "p50": 49.8,
+        "p95": 150.4
+      },
+      "cdp": {
+        "taskMsPerSec": 102,
+        "busyPct": 10.2,
+        "scriptMsPerSec": 75.2,
+        "scriptPct": 7.5,
+        "layoutMsPerSec": 0.6,
+        "styleMsPerSec": 0.1,
+        "jsHeapMB": 5.61
+      }
+    },
+    "combatEnd": {
+      "phase": "wave",
+      "wave": 1,
+      "enemies": 5,
+      "effects": 4,
+      "projectiles": 1
+    },
+    "pausedIdle": {
+      "label": "paused-idle",
+      "wallSec": 3,
+      "loop": {
+        "idle": true,
+        "rafId": 0,
+        "k": 2,
+        "halfRate": true,
+        "ivEma": 42.25,
+        "renders": 106,
+        "skipped": 81,
+        "frames": 187
+      },
+      "render": {
+        "n": 0,
+        "fps": 0,
+        "msPerCall": 0,
+        "msPerSec": 0,
+        "cpuPct": 0
+      },
+      "update": {
+        "n": 0,
+        "fps": 0,
+        "msPerCall": 0,
+        "msPerSec": 0,
+        "cpuPct": 0
+      },
+      "ui": {
+        "n": 12,
+        "fps": 4,
+        "msPerCall": 0.075,
+        "msPerSec": 0.3,
+        "cpuPct": 0
+      },
+      "worldmap": {
+        "n": 0,
+        "fps": 0,
+        "msPerCall": 0,
+        "msPerSec": 0,
+        "cpuPct": 0
+      },
+      "mainFrames": 0,
+      "phase": "wave",
+      "wave": 1,
+      "enemies": 5,
+      "towers": 6,
+      "lowFx": false,
+      "ema": 5.36,
+      "wmRafPaused": true,
+      "canvas": {
+        "w": 1280,
+        "h": 720,
+        "cssW": 1280,
+        "cssH": 720
+      },
+      "wmCanvas": {
+        "w": 240,
+        "h": 220
+      },
+      "rafIv": {
+        "n": 180,
+        "avg": 16.7,
+        "p50": 16.7,
+        "p95": 17.1
+      },
+      "cdp": {
+        "taskMsPerSec": 16.6,
+        "busyPct": 1.7,
+        "scriptMsPerSec": 2.8,
+        "scriptPct": 0.3,
+        "layoutMsPerSec": 0,
+        "styleMsPerSec": 0,
+        "jsHeapMB": 5.7
+      }
+    }
+  }
+}

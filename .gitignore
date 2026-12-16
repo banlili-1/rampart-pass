@@ -1,0 +1,12 @@
+# 验收截图与本地调试产物
+test/_shots_t30/
+test/_shots/
+*.tmp.html
+
+# 依赖与日志
+node_modules/
+npm-debug.log*
+
+# 系统文件
+Thumbs.db
+.DS_Store

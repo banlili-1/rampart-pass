@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>连续关卡流程验收</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #1c2a1e; font-family: Consolas, monospace; }
+  iframe { display: block; width: 100vw; height: 100vh; border: 0; }
+  #out {
+    position: fixed; left: 8px; top: 8px; z-index: 99; max-width: 640px;
+    background: rgba(10, 18, 12, .92); color: #eaf7dd; font-size: 12px; line-height: 1.55;
+    padding: 8px 12px; border-radius: 10px; white-space: pre-wrap; border: 1px solid #5c8a4f;
+  }
+</style>
+</head>
+<body>
+<iframe id="fr" src="../index.html?map=pass&flowcheck=2"></iframe>
+<div id="out">running...</div>
+<script type="module">
+import { TOWERS } from '../js/config.js';
+// 自动化验收页（开发工具，不参与游戏运行）：在真实游戏页 iframe 中驱动一局 pass，
+// 验证「通关 → 结算出现进入下一关 → 点击后进入第 2 关 meadow」整条链路。
+const out = document.getElementById('out');
+const lines = [];
+const log = (k, v) => { lines.push(k + ': ' + v); out.textContent = lines.join('\n'); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fr = document.getElementById('fr');
+
+function runSim(win) {
+  // 简化 AI：给足金币（本页只验收界面流程，不验平衡），先铺满关键塔并升级
+  const g = win.__rampart.game;
+  g.gold = 99999;
+  const PLAN = [
+    ['G', 'arrow'], ['H', 'mage'], ['K', 'barracks'], ['A', 'arrow'], ['C', 'frost'], ['L', 'artillery'],
+    ['E', 'tesla'], ['F', 'mage'], ['J', 'support'], ['B', 'arrow'], ['D', 'artillery'], ['I', 'arrow'],
+  ];
+  for (const [slot, type] of PLAN) {
+    if (!g.towerAt(slot)) g.build(slot, type);
+    if (g.towerAt(slot)) {
+      for (let i = 0; i < 3; i++) g.upgrade(slot);
+      if (g.towerAt(slot).level === 3) g.upgrade(slot, Object.keys(TOWERS[type].branches)[0]);
+    }
+  }
+  const dt = 1 / 30;
+  let frames = 0;
+  while ((g.phase === 'prepare' || g.phase === 'wave') && frames < 30 * 60 * 40) {
+    if (g.phase === 'prepare') g.startNextWave(false);
+    g.update(dt);
+    frames++;
+  }
+  return frames;
+}
+
+fr.addEventListener('load', async () => {
+  await sleep(1400);
+  const win = fr.contentWindow;
+  const doc = fr.contentDocument;
+  if (!win.__rampart) { log('FATAL', '__rampart hook missing'); return; }
+  const { game, renderer, ui } = win.__rampart;
+  // 注入 Portal API 桩，验证游戏侧上报契约（真实门户由 /portal-report.js 提供同名 API）
+  const portalCalls = [];
+  win.Portal = {
+    enabled: true,
+    newRound(k) { portalCalls.push('newRound:' + k); },
+    report(g, result, opts) {
+      portalCalls.push('report:' + [g, result, opts && opts.durationSec, opts && opts.extra && opts.extra.rampartStage,
+        opts && opts.extra && opts.extra.rampartStageNo, opts && opts.extra && opts.extra.rampartStars].join('|'));
+    },
+    timer() { return Date.now(); },
+    secs(t0) { return Math.max(0, Math.round((Date.now() - t0) / 1000)); },
+  };
+  try {
+    log('init.phase', game.phase);
+    log('init.selected', ui.selectedMapId + ' / ' + ui.selectedModeId);
+    // 从真实按钮开始（确保走 UI 起始路径）
+    doc.getElementById('btn-start').click();
+    await sleep(60);
+    log('after start: phase', game.phase + ', waveCount=' + game.waveCount() + ', gold=' + game.gold + ', lives=' + game.lives);
+    log('hud', doc.getElementById('hud-mode').textContent + ' | wave ' + doc.getElementById('hud-wave').textContent);
+    const frames = runSim(win);
+    renderer.render(game, ui.view, game.time);
+    ui.update();
+    await sleep(80);
+    ui.update();
+    renderer.render(game, ui.view, game.time);
+    await sleep(120);
+    log('result', game.phase + ' victory=' + (game.result && game.result.victory) + ' wave=' + (game.result && game.result.wave) + ' lives=' + (game.result && game.result.lives) + ' frames=' + frames);
+    const btnNext = doc.getElementById('btn-next-level');
+    const btnAgain = doc.getElementById('btn-again');
+    log('screen-result hidden', doc.getElementById('screen-result').hidden);
+    log('btnNextLevel', 'hidden=' + btnNext.hidden + ' text="' + btnNext.textContent + '"');
+    log('btnAgain', 'class="' + btnAgain.className + '"');
+    log('resultKicker', doc.getElementById('result-kicker').textContent);
+    log('resultExtra', doc.getElementById('result-extra').textContent.replace(/\s+/g, ' ').slice(0, 160));
+    const save = JSON.parse(win.localStorage.getItem('rampart-pass-save-v1') || '{}');
+    log('save.unlocked', JSON.stringify(save.unlocked));
+    log('save.lastStage', save.lastStage);
+    if (new URLSearchParams(location.search).get('stop')) { log('STOP at result', 'OK'); document.title = 'AT_RESULT'; return; }
+    // 点击「进入下一关」
+    btnNext.click();
+    await sleep(400);
+    log('after next: phase', game.phase + ', selected=' + ui.selectedMapId + ', mode=' + ui.selectedModeId);
+    log('after next: mapId', win.__rampart.renderer._mapId + ', waveCount=' + game.waveCount() + ', gold=' + game.gold + ', lives=' + game.lives);
+    log('after next: hud', doc.getElementById('hud-mode').textContent + ' | wave ' + doc.getElementById('hud-wave').textContent);
+    log('after next: screenResult hidden', doc.getElementById('screen-result').hidden + ', screenStart hidden=' + doc.getElementById('screen-start').hidden);
+    renderer.render(game, ui.view, game.time);
+    log('portalCalls', JSON.stringify(portalCalls));
+    log('DONE', 'OK');
+    document.title = 'FLOW_OK';
+  } catch (e) {
+    log('ERROR', e && e.stack || e);
+    document.title = 'FLOW_ERR';
+  }
+});
+</script>
+</body>
+</html>

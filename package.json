@@ -1,0 +1,11 @@
+{
+  "name": "rampart-pass",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "《隘口守卫》固定塔位塔防（参考《王国保卫战》）",
+  "scripts": {
+    "start": "python -m http.server 5190 --bind 127.0.0.1",
+    "sim": "node test/sim.mjs"
+  }
+}
