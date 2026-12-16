@@ -750,8 +750,10 @@ export class Game {
     this.skillsUsed += 1;
     this.emit('skill', { id, x, y });
     if (id === 'meteor') {
+      // FX 增强 D1：0.35s 预警圈先于爆炸出现（纯视觉，伤害已在释放帧结算）
+      this.addEffect({ type: 'warning', x, y, r: def.radius, color: '#ff5a36', ttl: 0.35, max: 0.35 });
       this.addEffect({ type: 'ring', x, y, r0: 0.3, r1: def.radius, color: '#ff8c42', ttl: 0.42, max: 0.42 });
-      this.addEffect({ type: 'explosion', x, y, r: def.radius, color: '#ff8c42', ttl: 0.45, max: 0.45 });
+      this.addEffect({ type: 'explosion', x, y, r: def.radius, color: '#ff8c42', variant: 'meteor', ttl: 0.55, max: 0.55 });
       this.addEffect({ type: 'explosion', x: x - def.radius * 0.45, y: y + def.radius * 0.25, r: def.radius * 0.55, color: '#ffd54f', ttl: 0.4, max: 0.4 });
       this.addEffect({ type: 'explosion', x: x + def.radius * 0.5, y: y - def.radius * 0.3, r: def.radius * 0.5, color: '#ffd54f', ttl: 0.45, max: 0.45 });
       this.addText(x, y - 1.0, '陨石火雨！', '#ffb066', 22);
@@ -766,8 +768,9 @@ export class Game {
         }
       }
     } else if (id === 'frostnova') {
+      // FX 增强 D2：寒冰新星专属 variant（冰晶放射 + 霜雾环，纯视觉）
       this.addEffect({ type: 'ring', x, y, r0: 0.3, r1: def.radius, color: '#9fe8ff', ttl: 0.5, max: 0.5 });
-      this.addEffect({ type: 'explosion', x, y, r: def.radius * 0.8, color: '#bfeaff', ttl: 0.4, max: 0.4 });
+      this.addEffect({ type: 'explosion', x, y, r: def.radius * 0.8, color: '#bfeaff', variant: 'frostnova', ttl: 0.5, max: 0.5 });
       this.addText(x, y - 1.0, '寒冰新星！', '#9fe8ff', 22);
       for (const e of this.enemies) {
         if (e.dead || e.leaked) continue;
@@ -1104,6 +1107,10 @@ export class Game {
     this.stats.damage += dmg;
     if (opts.text) {
       this.addText(e.x, e.y - 0.55, opts.text, opts.color || '#ffd54f', opts.size || 20);
+    } else if (dmg >= 1 && this.time - (e._dmgTxtAt || -9) > 0.24) {
+      // FX 增强 B3：普通伤害白色小字（纯视觉飘字，不改 dmg/金币；节流 0.24s/敌防刷屏）
+      e._dmgTxtAt = this.time;
+      this.addEffect({ type: 'text', x: e.x, y: e.y - 0.62, text: String(Math.round(dmg)), color: '#ffffff', size: 13, ttl: 0.7, max: 0.7, dmgText: true });
     }
     if (e.hp <= 0) this.killEnemy(e);
   }

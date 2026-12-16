@@ -625,6 +625,8 @@ export class Renderer {
     // 渲染侧轻量粒子池（受击火花 / 击杀碎屑），纯视觉
     this._fx = [];
     this._tFx = new Map(); // 塔级一次性特效标记（炮口烟每发只 spawn 一次）
+    // FX 增强：暴击微震（纯渲染位移，不改引擎时间/坐标）。_shakeT=剩余时长，_shakeAmp=幅度px
+    this._shakeT = 0; this._shakeAmp = 0;
     this._cloud = this._makeCloudSprite();
     // T19 尸体系统：敌人/骑士离场帧快照 → 0.5s 倒地渐隐（纯渲染层，引擎零改动）
     this._corpses = [];
@@ -4418,7 +4420,15 @@ export class Renderer {
     ctx.drawImage(this.staticLayer, 0, 0, this.w, this.h);
     // 合成层可能大于地图世界（含延展风景带），动态内容统一按地图世界坐标偏移
     ctx.save();
-    ctx.translate(this.padX, this.padY);
+    // FX 增强：暴击微震——仅作用于动态层的渲染位移（确定性抖动，lowFx 关闭），不改引擎时间/坐标/判定
+    let shx = 0, shy = 0;
+    if (this._shakeT > 0 && !this.lowFx) {
+      const k = Math.min(1, this._shakeT / 0.1);
+      shx = Math.sin(time * 179) * this._shakeAmp * k;
+      shy = Math.cos(time * 223) * this._shakeAmp * 0.7 * k;
+      this._shakeT = Math.max(0, this._shakeT - dt);
+    }
+    ctx.translate(this.padX + shx, this.padY + shy);
     // ① 云影漂移（光照层次）
     this.drawClouds(ctx, time);
 
@@ -8050,7 +8060,8 @@ export class Renderer {
     st.seen = this._frame;
     st.type = type; st.x = e.x; st.y = e.y; st.R = R; st.dist = e.dist; st.hp = e.hp;
     // T19 受击上升沿（含塔击/骑士击）：驱动踉跄击退与痛苦表情（独立于 Boss ringK 的 hitAt）
-    if (e.flash > st.lastFlash + 0.005) st.hitFxAt = time;
+    // FX 增强 B2：同时记录命中瞬间 dist，用于 0.06s 视觉顿帧（冻结动画相位；引擎坐标不变）
+    if (e.flash > st.lastFlash + 0.005) { st.hitFxAt = time; st.hitDist = e.dist; }
     st.lastFlash = e.flash;
     if (def.boss) {
       if (e.summonIdx > st.lastSummon) { st.cryAt = time; st.lastSummon = e.summonIdx; }
@@ -8088,7 +8099,10 @@ export class Renderer {
       }
     }
     const K = WALK_K[type] || 1.5;
-    const ph = e.dist * K * TAU;
+    // FX 增强 B2 顿帧：命中后 0.06s 内动画相位冻结在命中瞬间（纯渲染相位，敌人 dist/坐标/判定不变；lowFx 关闭）
+    const hitAge = time - st.hitFxAt;
+    const animDist = (!this.lowFx && hitAge >= 0 && hitAge < 0.06 && st.hitDist != null) ? st.hitDist : e.dist;
+    const ph = animDist * K * TAU;
     const L = type === 'flyer' ? 0 : (ATTACK_L[type] || 0) * 1.25;
     const lunge = (sinceHit < 0.35) ? L * Math.exp(-sinceHit / 0.07) : 0;
     const windup = -0.4 * L * wind * wind;
@@ -8096,11 +8110,15 @@ export class Renderer {
     const flashA = e.flash > 0 ? Math.min(0.8, e.flash * 8) : 0;
     st.facing = facing;
 
-    // T19 受击踉跄：击退方向 = 攻击者反方向（0.12s 弹出回弹，纯渲染偏移不改引擎坐标）
-    const hitK = clamp(1 - (time - st.hitFxAt) / 0.12, 0, 1);
+    // T19 受击踉跄：击退方向 = 攻击者反方向（纯渲染偏移不改引擎坐标）
+    // FX 增强 B2：0.22s 快退慢回（0.04s 冲退 / 0.18s 缓回），比原对称正弦更有「被打断」的顿挫
+    const hitAge2 = time - st.hitFxAt;
+    const hitK = clamp(1 - hitAge2 / 0.22, 0, 1);
     let kx = 0, ky = 0, wob = 0;
     if (hitK > 0) {
-      const pop = Math.sin(hitK * Math.PI) * 2.6;
+      const u = hitAge2 / 0.22;                     // 0→1
+      const kb = u < 0.04 / 0.22 ? (u / (0.04 / 0.22)) : Math.pow(1 - (u - 0.04 / 0.22) / (1 - 0.04 / 0.22), 1.8);
+      const pop = kb * 3.6;                          // 峰值略增，配合顿帧
       if (engaged && s) {
         const ddx = s.x - e.x, ddy = s.y - e.y;
         const dl = Math.hypot(ddx, ddy) || 1;
@@ -8122,7 +8140,10 @@ export class Renderer {
     const armored = (e.def.armor || 0) >= 0.3;
     if (e.flash > 0.02 && time - st.lastSparkAt > 0.1) {
       st.lastSparkAt = time;
-      this._spawnHitSparks(cx, cy + oy, R, e.id, time, armored);
+      // FX 增强 B1：传入击退方向，火花沿受力方向扇形溅射（受力反方向 = kx/ky 指向）
+      const hdl = Math.hypot(kx, ky);
+      const hdx = hdl > 0.1 ? kx / hdl : -facing, hdy = hdl > 0.1 ? ky / hdl : 0;
+      this._spawnHitSparks(cx, cy + oy, R, e.id, time, armored, hdx, hdy);
       // 命中波纹环：白闪更强一瞬（低特效关闭；短寿命小环走 Fx 池）
       if (!this.lowFx) this._addFx({ kind: 'ring', x: cx, y: cy + oy - R * 0.2, r0: 3, r1: R * 0.9 + 6, color: armored ? '#fff3b0' : '#ffffff', life: 0.12, max: 0.12, vx: 0, vy: 0, g: 0 });
     }
@@ -13329,12 +13350,20 @@ export class Renderer {
     this._fx.push(p);
   }
 
-  _spawnHitSparks(cx, cy, R, id, time, armored) {
+  _spawnHitSparks(cx, cy, R, id, time, armored, dirX, dirY) {
+    // FX 增强 B1：火花沿受力反方向扇形溅射 + 重力下落（dirX/dirY 为击退方向；缺省时全向兜底）
+    const baseAng = (dirX != null || dirY != null) ? Math.atan2(dirY || 0, dirX || 0) : null;
+    const scatter = (k, seed) => {
+      // 扇形 ±1.05rad；无方向时退回全向
+      if (baseAng == null) return hash1(seed) * TAU;
+      const half = 1.05;
+      return baseAng + (hash1(seed) * 2 - 1) * half;
+    };
     if (armored) {
-      // 重甲：黄白金属铿锵火花（更密、更快、带白炽芯，冷色区分肉体暖红）
-      const n = this.lowFx ? 3 : 5;
+      // 重甲：黄白金属铿锵火花（方向性更强、带白炽芯，冷色区分肉体暖红）
+      const n = this.lowFx ? 3 : 6;
       for (let k = 0; k < n; k++) {
-        const a = hash1(time * 53.3 + id * 9.1 + k * 17.7) * TAU;
+        const a = scatter(k, time * 53.3 + id * 9.1 + k * 17.7);
         const sp = 58 + hash1(time * 23.7 + id * 5.1 + k * 7.3) * 72;
         this._addFx({
           kind: 'spark', x: cx + Math.cos(a) * R * 0.6, y: cy + Math.sin(a) * R * 0.5,
@@ -13346,9 +13375,9 @@ export class Renderer {
       }
       return;
     }
-    const n = this.lowFx ? 2 : 3;
+    const n = this.lowFx ? 2 : 4;
     for (let k = 0; k < n; k++) {
-      const a = hash1(time * 61.7 + id * 7.3 + k * 13.1) * TAU;
+      const a = scatter(k, time * 61.7 + id * 7.3 + k * 13.1);
       const sp = 34 + hash1(time * 17.9 + id * 3.7 + k * 5.9) * 46;
       this._addFx({
         kind: 'spark', x: cx + Math.cos(a) * R * 0.7, y: cy + Math.sin(a) * R * 0.55,
@@ -13357,10 +13386,10 @@ export class Renderer {
         life: 0.16 + hash1(id * 1.7 + k) * 0.1, max: 0.26,
       });
     }
-    // 肉体命中：1 粒暖红血珠（低特效关闭；金属火花不用）
+    // 肉体命中：1 粒暖红血珠（低特效关闭；沿受力方向，受重力抛物下落）
     if (!this.lowFx) {
-      const a2 = hash1(time * 31.7 + id * 11.3) * TAU;
-      this._addFx({ kind: 'drop', x: cx, y: cy - R * 0.1, vx: Math.cos(a2) * 34, vy: Math.sin(a2) * 20 - 30, g: 240, r: R * 0.14 + 1, color: '#e05548', life: 0.28, max: 0.28 });
+      const a2 = baseAng == null ? hash1(time * 31.7 + id * 11.3) * TAU : baseAng + (hash1(time * 31.7 + id * 11.3) - 0.5) * 1.2;
+      this._addFx({ kind: 'drop', x: cx, y: cy - R * 0.1, vx: Math.cos(a2) * 38, vy: Math.sin(a2) * 22 - 32, g: 240, r: R * 0.14 + 1, color: '#e05548', life: 0.28, max: 0.28 });
     }
   }
 
@@ -13495,6 +13524,15 @@ export class Renderer {
     } else {
       dust(1, '#e8dcc0'); spark(2, '#ffd54f');
     }
+    // FX 增强 D3：精英/Boss 额外升起灵魂微光 + 地面焦痕/血渍（低配关闭灵魂光，焦痕保留）
+    const ELITE = type === 'boss' || type === 'warlord' || type === 'titan' || type === 'golem' || type === 'cavalry' || type === 'shaman';
+    if (ELITE && !this.lowFx) {
+      const soulCol = type === 'titan' || type === 'boss' ? '255,150,80' : type === 'shaman' ? '180,230,160' : '255,224,150';
+      this._addFx({ kind: 'soul', x: cx, y: cy - R * 0.4, vx: (hash1(cx + 1) - 0.5) * 8, vy: -18 - hash1(cy + 2) * 10, g: -6, r: R * 0.42, color: soulCol, life: 0.7, max: 0.7, seed: cx * 0.03 });
+    }
+    if (ELITE || cap > 0.6) {
+      this._addFx({ kind: 'crater', x: cx, y: cy, vx: 0, vy: 0, g: 0, r: R * 0.75, color: type === 'golem' || type === 'titan' ? '48,36,28' : '60,26,22', life: 0.8, max: 0.8 });
+    }
   }
 
   _updateFx(dt) {
@@ -13593,6 +13631,50 @@ export class Renderer {
         ctx.rotate((p.ang || 0) + (1 - a) * 0.8);
         this._waveBlade(ctx, 13 * (1 + (1 - a) * 0.5), a * 0.8);
         ctx.restore();
+      } else if (p.kind === 'critray') {
+        // FX 增强 C1：暴击金芒（放射短线，内亮外隐，随寿命收缩）
+        ctx.save(); ctx.globalAlpha = Math.min(1, a * 1.6); ctx.translate(p.x, p.y); ctx.rotate(p.ang || 0);
+        const L = p.r * (0.5 + 0.5 * a);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = p.color; ctx.lineWidth = 2.6;
+        this._line(ctx, 1, 0, L, 0);
+        ctx.globalAlpha = Math.min(1, a * 1.2);
+        ctx.strokeStyle = '#fffdf2'; ctx.lineWidth = 1;
+        this._line(ctx, 1, 0, L * 0.62, 0);
+        ctx.restore();
+      } else if (p.kind === 'ember') {
+        // FX 增强 D1：余烬光斑（低速明暗呼吸的暖色地面光）
+        ctx.globalAlpha = a * (0.35 + 0.2 * Math.sin(p.life * 12));
+        const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.r * (1.6 - a * 0.6));
+        g.addColorStop(0, 'rgba(' + p.color + ',.55)');
+        g.addColorStop(1, 'rgba(' + p.color + ',0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1.6 - a * 0.6), 0, TAU); ctx.fill();
+      } else if (p.kind === 'soul') {
+        // FX 增强 D3：灵魂微光（上升 + 横向轻摆 + 渐隐的柔光点）
+        const sway = Math.sin(p.life * 5 + (p.seed || 0)) * 4;
+        ctx.globalAlpha = a * a * 0.7;
+        const rr = p.r * (0.7 + a * 0.5);
+        const g2 = ctx.createRadialGradient(p.x + sway, p.y, 0.5, p.x + sway, p.y, rr * 1.8);
+        g2.addColorStop(0, 'rgba(' + p.color + ',.85)');
+        g2.addColorStop(0.45, 'rgba(' + p.color + ',.3)');
+        g2.addColorStop(1, 'rgba(' + p.color + ',0)');
+        ctx.fillStyle = g2;
+        ctx.beginPath(); ctx.arc(p.x + sway, p.y, rr * 1.8, 0, TAU); ctx.fill();
+      } else if (p.kind === 'frostmist') {
+        // FX 增强 D2：霜雾环（低速扩张的冷色柔环）
+        const u = 1 - a; const rr = p.r * (0.6 + u * 1.5);
+        ctx.globalAlpha = a * 0.42; ctx.strokeStyle = 'rgb(' + p.color + ')'; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, TAU); ctx.stroke();
+        ctx.globalAlpha = a * 0.25; ctx.lineWidth = 16;
+        ctx.beginPath(); ctx.arc(p.x, p.y, rr * 0.86, 0, TAU); ctx.stroke();
+      } else if (p.kind === 'iceshard') {
+        // FX 增强 D2：菱形冰片（沿径向飞出并随寿命缩小，冷白亮面 + 冷蓝描边）
+        ctx.save(); ctx.globalAlpha = Math.min(1, a * 1.7); ctx.translate(p.x, p.y); ctx.rotate(p.ang + p.life * 2.4);
+        const rr = p.r * (0.4 + a * 0.6);
+        ctx.fillStyle = p.color; ctx.strokeStyle = '#5fb6e0'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(0, -rr * 1.5); ctx.lineTo(rr * 0.6, 0); ctx.lineTo(0, rr * 1.5); ctx.lineTo(-rr * 0.6, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
       } else if (p.kind === 'shard') {
         ctx.save(); ctx.globalAlpha = Math.min(1, a * 1.8); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
         ctx.fillStyle = p.color; ctx.strokeStyle = 'rgba(30,22,16,.6)'; ctx.lineWidth = 1.4;
@@ -13620,6 +13702,8 @@ export class Renderer {
       this._fxBeam(ctx, fx, a);
     } else if (fx.type === 'explosion') {
       this._fxExplosion(ctx, fx, a, t);
+    } else if (fx.type === 'warning') {
+      this._fxWarning(ctx, fx, a, t);
     } else if (fx.type === 'ring') {
       this._fxRing(ctx, fx, a, t);
     } else if (fx.type === 'puff') {
@@ -13632,7 +13716,10 @@ export class Renderer {
     // y1 上移 14px：对准 1.32× 放大后的弓位（纯视觉）
     const x1 = fx.x1 * CELL, y1 = fx.y1 * CELL - 14, x2 = fx.x2 * CELL, y2 = fx.y2 * CELL;
     const q0 = clamp(p - 0.5, 0, 1);
-    const hx = lerp(x1, x2, p), hy = lerp(y1, y2, p) - Math.sin(Math.PI * p) * 0.12 * CELL;
+    // FX 增强 A1 钉入回弹：命中末段箭身越过落点后回弹 2px（纯渲染，判定早已结算）
+    let over = 0;
+    if (p > 0.88) over = Math.sin((p - 0.88) / 0.12 * Math.PI) * 2.4;
+    const hx = lerp(x1, x2, p) + over, hy = lerp(y1, y2, p) - Math.sin(Math.PI * p) * 0.12 * CELL;
     const tx = lerp(x1, x2, q0), ty = lerp(y1, y2, q0) - Math.sin(Math.PI * q0) * 0.12 * CELL;
     let dx = hx - tx, dy = hy - ty;
     const dl = Math.hypot(dx, dy) || 1;
@@ -13642,6 +13729,11 @@ export class Renderer {
     ctx.save();
     ctx.globalAlpha = fade;
     ctx.lineCap = 'round';
+    // FX 增强 A1 离弦蓄力光点（0→0.1s，弓位暖白微光）
+    if (p < 0.1 && !this.lowFx) {
+      const g = 1 - p / 0.1;
+      this._glowAt(ctx, crit ? '#ffe9a8' : '#fff4dd', x1, y1, 6 + 8 * g, 0.5 * g);
+    }
     if (crit) {
       ctx.strokeStyle = 'rgba(255,213,79,.35)'; ctx.lineWidth = 8;
       this._line(ctx, tx, ty, hx, hy);
@@ -13660,12 +13752,37 @@ export class Renderer {
     ctx.strokeStyle = '#e2b552'; ctx.lineWidth = 1.6;
     this._line(ctx, tx, ty, tx - dx * 5 - dy * 2.5, ty - dy * 5 + dx * 2.5);
     this._line(ctx, tx, ty, tx - dx * 5 + dy * 2.5, ty - dy * 5 - dx * 2.5);
-    // 离弦细尾迹 + 箭尖白炽点
-    ctx.strokeStyle = crit ? 'rgba(255,231,150,.55)' : 'rgba(240,225,190,.4)';
-    ctx.lineWidth = 1.2;
-    this._line(ctx, tx, ty, tx - dx * 9, ty - dy * 9);
+    // FX 增强 A1 双色渐隐尾迹（暖金内芯 + 冷白外缘，随 p 渐隐）
+    if (!this.lowFx) {
+      ctx.globalAlpha = fade * 0.5 * (1 - p);
+      ctx.strokeStyle = crit ? '#ffd54f' : '#e8c98a'; ctx.lineWidth = 3;
+      this._line(ctx, tx, ty, tx - dx * 14, ty - dy * 14);
+      ctx.globalAlpha = fade * 0.3 * (1 - p);
+      ctx.strokeStyle = '#f4f8ff'; ctx.lineWidth = 1.4;
+      this._line(ctx, tx, ty, tx - dx * 20, ty - dy * 20);
+      ctx.globalAlpha = fade;
+    }
+    // 箭尖白炽点
     ctx.fillStyle = 'rgba(255,255,255,.9)';
     ctx.beginPath(); ctx.arc(hx, hy, 1.4, 0, TAU); ctx.fill();
+    // FX 增强 C1 暴击四件套：命中金芒 ×8（长短交替）+ 白色冲击环 + 碎屑粒子（一次性 spawn）
+    if (p > 0.9 && crit && !fx._critSpawned) {
+      fx._critSpawned = true;
+      if (!this.lowFx) {
+        this._shakeT = 0.1; this._shakeAmp = 0.5; // 微震 0.5px / 0.1s
+        for (let k = 0; k < 8; k++) {
+          const ang = k * Math.PI / 4 + 0.39;
+          const len = k % 2 ? 11 : 17;
+          this._addFx({ kind: 'critray', x: x2, y: y2, ang, r: len, color: k % 2 ? '#fff3b0' : '#ffd54f', vx: 0, vy: 0, g: 0, life: 0.16, max: 0.16 });
+        }
+        for (let k = 0; k < 6; k++) {
+          const ang = hash1(k * 7.7 + fx.x2) * TAU;
+          const sp = 46 + hash1(k * 3.1 + fx.y2) * 52;
+          this._addFx({ kind: 'spark', x: x2, y: y2, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 18, g: 190, r: 1.6 + hash1(k) * 1.4, color: k % 2 ? '#ffe066' : '#fff6d8', life: 0.24, max: 0.24 });
+        }
+      }
+      this._addFx({ kind: 'ring', x: x2, y: y2, r0: 2, r1: crit ? 15 : 9, color: crit ? '#fff2c0' : '#ffffff', vx: 0, vy: 0, g: 0, life: 0.13, max: 0.13 });
+    }
     // 命中迸线 p>0.92
     if (p > 0.92) {
       ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 1.8;
@@ -13687,8 +13804,20 @@ export class Renderer {
     const from = base - Math.PI / 3;
     const to = from + (2 * Math.PI / 3) * sweep;
     ctx.save();
-    ctx.globalAlpha = Math.min(1, a * 1.6);
     ctx.lineCap = 'round';
+    // FX 增强 A2 剑气残影三连：主弧之后留 3 道逐帧衰减残影（错位半径 + 递减 alpha），lowFx 只留 1 道
+    const trails = this.lowFx ? 1 : 3;
+    for (let k = trails; k >= 1; k--) {
+      const lag = k * 0.09;
+      const sweepT = clamp((t - lag) / (1 - lag), 0, 1);
+      if (sweepT <= 0) continue;
+      const tr = r + k * 1.6;
+      const tt = from + (2 * Math.PI / 3) * sweepT;
+      ctx.globalAlpha = Math.min(1, a * 1.6) * (0.26 / k);
+      ctx.strokeStyle = k === 1 ? '#cfe8ff' : (fx.color || '#fff1c9'); ctx.lineWidth = 3 - k * 0.5;
+      ctx.beginPath(); ctx.arc(x2, y2, tr, from, tt); ctx.stroke();
+    }
+    ctx.globalAlpha = Math.min(1, a * 1.6);
     ctx.strokeStyle = 'rgba(255,241,201,.35)'; ctx.lineWidth = 7;
     ctx.beginPath(); ctx.arc(x2, y2, r, from, to); ctx.stroke();
     ctx.strokeStyle = fx.color || '#fff1c9'; ctx.lineWidth = 3;
@@ -13732,6 +13861,14 @@ export class Renderer {
       // 落点迸发环
       ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(x2, y2, 6 + 9 * t, 0, TAU); ctx.stroke();
+      // FX 增强 A3：起手蓄力光点（系别色，0→0.18 亮起并收缩），三系起手即可分辨
+      if (t < 0.18) {
+        const g = 1 - t / 0.18;
+        this._glowAt(ctx, col, x1, y1, 5 + 9 * g, 0.55 * g);
+        ctx.globalAlpha = Math.min(1, a * 2.2) * g;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(x1, y1, 1.5 + 2 * g, 0, TAU); ctx.fill();
+      }
     }
     ctx.globalAlpha = a;
     if (variant === 'lightning') {
@@ -13854,6 +13991,32 @@ export class Renderer {
     ctx.restore();
   }
 
+  // FX 增强 D1：陨石落点预警圈——闪烁红环 + 倒计时收缩内环 + 十字准星（可读性优先，lowFx 保留基础环）
+  _fxWarning(ctx, fx, a, t) {
+    const cx = fx.x * CELL, cy = fx.y * CELL, R = (fx.r || 0.5) * CELL;
+    const blink = this.lowFx ? 1 : 0.55 + 0.45 * Math.sin(t * 28);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, a * 1.4) * blink;
+    ctx.strokeStyle = fx.color || '#ff5a36'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.94, 0, TAU); ctx.stroke();
+    ctx.setLineDash([6, 7]); ctx.globalAlpha *= 0.8; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.72, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]);
+    if (!this.lowFx) {
+      // 收缩内环：随 t 从 R*0.66 收到 R*0.16，倒计时感
+      ctx.globalAlpha = Math.min(1, a * 1.4) * (1 - t * 0.4);
+      ctx.strokeStyle = '#ffd7a8'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx, cy, R * (0.66 - t * 0.5), 0, TAU); ctx.stroke();
+      // 十字准星
+      ctx.strokeStyle = '#ffb08a'; ctx.lineWidth = 1.6;
+      this._line(ctx, cx - R * 0.3, cy, cx - R * 0.12, cy);
+      this._line(ctx, cx + R * 0.12, cy, cx + R * 0.3, cy);
+      this._line(ctx, cx, cy - R * 0.3, cx, cy - R * 0.12);
+      this._line(ctx, cx, cy + R * 0.12, cx, cy + R * 0.3);
+    }
+    ctx.restore();
+  }
+
   _fxExplosion(ctx, fx, a, t) {
     const R = (fx.r || 0.5) * CELL;
     const cx = fx.x * CELL, cy = fx.y * CELL;
@@ -13934,6 +14097,31 @@ export class Renderer {
         ctx.closePath();
       }
       ctx.fill();
+    }
+    // FX 增强 D1/D2：技能专属余韵（一次性 spawn，纯视觉粒子）
+    if (fx.variant === 'meteor' && !fx._metaSpawned) {
+      fx._metaSpawned = true;
+      if (!this.lowFx) {
+        // 双层冲击波（第二层延迟由 ring 粒子 lifespan 表现）+ 18 枚火星 + 1.2s 余烬光斑
+        this._addFx({ kind: 'ring', x: cx, y: cy, r0: R * 0.4, r1: R * 1.35, color: '#ffcf7a', vx: 0, vy: 0, g: 0, life: 0.4, max: 0.4 });
+        for (let k = 0; k < (this.lowFx ? 6 : 18); k++) {
+          const ang = hash1(k * 5.3 + fx.x) * TAU;
+          const sp = 60 + hash1(k * 2.7 + fx.y) * 110;
+          this._addFx({ kind: 'spark', x: cx, y: cy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 40, g: 180, r: 1.6 + hash1(k) * 2, color: k % 3 === 0 ? '#fff3b0' : k % 3 === 1 ? '#ffb347' : '#ff6b3d', life: 0.4 + hash1(k * 1.3) * 0.25, max: 0.65 });
+        }
+        this._addFx({ kind: 'ember', x: cx, y: cy, r: R * 0.6, color: '255,140,60', vx: 0, vy: 0, g: 0, life: 1.2, max: 1.2 });
+      }
+    } else if (fx.variant === 'frostnova' && !fx._frostSpawned) {
+      fx._frostSpawned = true;
+      if (!this.lowFx) {
+        // 8 枚菱形冰片沿径向飞出 + 低速霜雾环 + 冰壳高光闪
+        for (let k = 0; k < 8; k++) {
+          const ang = k * TAU / 8 + 0.2;
+          const sp = 52 + hash1(k * 3.3 + fx.x) * 46;
+          this._addFx({ kind: 'iceshard', x: cx, y: cy, ang, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 12, g: 60, r: R * 0.16, color: '#dffaff', vx2: 0, life: 0.32 + hash1(k) * 0.16, max: 0.48 });
+        }
+        this._addFx({ kind: 'frostmist', x: cx, y: cy, r: R * 0.5, color: '190,236,255', vx: 0, vy: 0, g: 0, life: 0.5, max: 0.5 });
+      }
     }
     ctx.restore();
   }
@@ -14041,21 +14229,25 @@ export class Renderer {
   // ---------- 飘字（⑦ 层） ----------
 
   drawText(ctx, fx) {
+    // FX 增强 B3：lowFx 下普通伤害飘字不显示（仅暴击/技能字保留），帧率优先
+    if (fx.dmgText && this.lowFx) return;
     const a = Math.max(0, fx.ttl / (fx.max || 0.9));
     const t = 1 - a;
-    const px = fx.x * CELL;
-    const py = (fx.y - Math.pow(t, 0.7) * 0.75) * CELL;
+    // 同帧多数字错峰：按 x 散列确定性横移 ±9px + 起始高度微错，避免堆叠遮挡塔位
+    const lane = fx.dmgText ? (hash1(fx.id != null ? fx.id : fx.x * 31.7 + fx.y) - 0.5) : 0;
+    const px = fx.x * CELL + lane * 18;
+    const py = (fx.y - Math.pow(t, 0.7) * 0.75) * CELL - (fx.dmgText ? (lane + 0.5) * 10 : 0);
     const size = fx.size || 21;
     const crit = typeof fx.text === 'string' && fx.text.indexOf('暴击') === 0;
     let sc = 1;
     if (t < 0.12) sc = 1.3 - 0.3 * (t / 0.12);
     ctx.save();
-    ctx.globalAlpha = Math.min(1, a * 1.6);
+    ctx.globalAlpha = Math.min(1, a * 1.6) * (fx.dmgText ? 0.85 : 1);
     ctx.translate(px, py);
     ctx.scale(sc, sc);
     ctx.font = 'bold ' + size + 'px "Trebuchet MS", "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(30,20,10,.5)';
+    ctx.lineWidth = fx.dmgText ? 3 : 4; ctx.strokeStyle = fx.dmgText ? 'rgba(20,16,10,.45)' : 'rgba(30,20,10,.5)';
     ctx.strokeText(fx.text, 0, 0);
     if (crit) {
       ctx.fillStyle = '#ffd54f';

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>隘口守卫 · 战斗特效实机验收</title>
+<style>
+  html,body{margin:0;background:#15110d;color:#e8ddc8;font-family:"Microsoft YaHei",sans-serif}
+  h3{margin:10px 14px 4px;font-size:14px;color:#ffdf9a;letter-spacing:.06em}
+  .hint{margin:2px 14px 8px;font-size:12px;color:#9c8f7f}
+  canvas{display:block;margin:0 14px 12px;width:1300px;height:auto;border:2px solid #3a3128;border-radius:8px;background:#8fbf70}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin:0 14px 12px}
+  button{background:#2a2219;color:#ffdf9a;border:1px solid #6b5730;border-radius:5px;padding:6px 10px;font-size:12px;cursor:pointer}
+  button:hover{background:#3a2e1c}
+  button.on{background:#6b5730;color:#fff6d8}
+</style>
+</head>
+<body>
+<h3>FX 增强实机验收 · 真实引擎 + 真实渲染器（逐帧推进定格）</h3>
+<div class="hint">每个场景注入真实 effect，逐帧 render 推进到命中帧定格。lowFx 用 ?low=1 验证降级。scene 列表见下方按钮。</div>
+<div class="row" id="ctl"></div>
+<div id="stage"></div>
+<script type="module">
+const params = new URLSearchParams(location.search);
+const MODE = params.get('mode') || 'arrow_crit';
+const LOW = params.get('low') === '1';
+const TOVER = params.get('t') != null ? Number(params.get('t')) : null;
+const ZOOM = params.get('zoom') != null ? Number(params.get('zoom')) : 1;
+const FOCUS = params.get('focus') || '6.5,4.2'; // 逻辑格坐标，放大中心
+const [FX, FY] = FOCUS.split(',').map(Number);
+window.addEventListener('error', ev => {
+  document.title = 'ERR: ' + (ev.message || ev.error);
+  const p = document.createElement('pre'); p.style.color='#ff8a80';
+  p.textContent = 'ERR: ' + (ev.message||ev.error)+'\n'+(ev.error&&ev.error.stack||'');
+  document.body.appendChild(p);
+});
+const { Game } = await import('../js/engine.js');
+const { Renderer } = await import('../js/renderer.js');
+
+function makeGame() {
+  const g = new Game(); g.begin(); g.phase = 'wave'; g.time = 5; return g;
+}
+function placeEnemy(g, type, x, y, hp) {
+  const e = g.spawnEnemy(type, { dist: 1 });
+  e.x = x; e.y = y; e.hp = hp != null ? hp : e.maxHp;
+  return e;
+}
+function tickEffects(g, dt) {
+  for (const fx of g.effects) fx.ttl -= dt;
+  g.effects = g.effects.filter(fx => fx.ttl > 0);
+}
+
+const S = {
+  arrow_crit(g) {
+    placeEnemy(g, 'militia', 6.5, 4.2, 40);
+    g.addEffect({ type:'tracer', x1:3.5, y1:4.2, x2:6.5, y2:4.2, color:'#ffe8b0', ttl:0.09, max:0.09, kind:'arrow', crit:true });
+    g.addEffect({ type:'text', x:6.5, y:3.4, text:'暴击 48', color:'#ffd54f', size:22, ttl:0.9, max:0.9 });
+    return { frames:9, dt:0.012 };
+  },
+  hit_spark(g) {
+    const e = placeEnemy(g, 'shield', 6.8, 4.2, 120);
+    return { frames:7, dt:0.014, onFrame(i){ e.flash = i===2 ? 0.1 : Math.max(0, e.flash-0.014); } };
+  },
+  slash(g) {
+    placeEnemy(g, 'wolf', 7.2, 4.2, 60);
+    g.addEffect({ type:'tracer', x1:6.4, y1:4.2, x2:7.2, y2:4.2, color:'#fff1c9', ttl:0.09, max:0.09, kind:'slash', fromId:999 });
+    return { frames:5, dt:0.012 };
+  },
+  beam_variants(g) {
+    placeEnemy(g, 'militia', 6.5, 2.8, 80);
+    placeEnemy(g, 'militia', 6.5, 4.2, 80);
+    placeEnemy(g, 'militia', 6.5, 5.6, 80);
+    g.addEffect({ type:'beam', x1:4.2, y1:2.8, x2:6.5, y2:2.8, color:'#9fe8ff', ttl:0.14, max:0.14, variant:'frost' });
+    g.addEffect({ type:'beam', x1:4.2, y1:4.2, x2:6.5, y2:4.2, color:'#ff9d3c', ttl:0.14, max:0.14, variant:'pyro' });
+    g.addEffect({ type:'beam', x1:4.2, y1:5.6, x2:6.5, y2:5.6, color:'#ffe066', ttl:0.14, max:0.14, variant:'lightning' });
+    return { frames:3, dt:0.014 };
+  },
+  dmg_text(g) {
+    placeEnemy(g, 'militia', 5.5, 4.0, 40);
+    placeEnemy(g, 'scout', 7.0, 4.6, 40);
+    g.addEffect({ type:'text', x:5.5, y:3.4, text:'暴击 96', color:'#ffd54f', size:22, ttl:0.9, max:0.9 });
+    g.addEffect({ type:'text', x:7.0, y:4.0, text:'34', color:'#ffffff', size:13, ttl:0.7, max:0.7, dmgText:true });
+    g.addEffect({ type:'text', x:5.5, y:3.4, text:'28', color:'#ffffff', size:13, ttl:0.7, max:0.7, dmgText:true });
+    return { frames:6, dt:0.03 };
+  },
+  meteor_warn(g) {
+    g.addEffect({ type:'warning', x:6.5, y:4.2, r:1.8, color:'#ff5a36', ttl:0.35, max:0.35 });
+    return { frames:5, dt:0.03 };
+  },
+  meteor_hit(g) {
+    g.addEffect({ type:'explosion', x:6.5, y:4.2, r:1.8, color:'#ff8c42', variant:'meteor', ttl:0.55, max:0.55 });
+    return { frames:6, dt:0.02 };
+  },
+  frostnova(g) {
+    g.addEffect({ type:'explosion', x:6.5, y:4.2, r:1.6, color:'#bfeaff', variant:'frostnova', ttl:0.5, max:0.5 });
+    return { frames:7, dt:0.02 };
+  },
+  boss_death(g) {
+    return { frames:6, dt:0.02, death:'titan' };
+  },
+};
+
+const modes = Object.keys(S);
+modes.forEach(m => {
+  const b = document.createElement('button');
+  b.textContent = m; b.className = m === MODE ? 'on' : '';
+  b.onclick = () => location.href = '?mode=' + m + (LOW ? '&low=1' : '');
+  document.getElementById('ctl').appendChild(b);
+});
+
+const g = makeGame();
+const sc = S[MODE](g);
+// 离屏：真实 renderer 渲染目标（1300×460 → CELL=64 时约 20.3×7.2 格）
+const off = document.createElement('canvas'); off.width = 1300; off.height = 460;
+const r = new Renderer(off);
+if (LOW) r._setLowFx(true);
+let t = 5;
+r.render(g, { preview:null, skillPreview:null }, t);
+if (sc.death) r._spawnDeathFx({ type: sc.death, x:6.5, y:4.2, R:26, hp:1, dist:1 });
+const frames = TOVER != null ? Math.max(1, Math.round(TOVER / sc.dt)) : sc.frames;
+for (let i = 1; i <= frames; i++) {
+  if (sc.onFrame) sc.onFrame(i);
+  tickEffects(g, sc.dt);
+  t += sc.dt;
+  r.render(g, { preview:null, skillPreview:null }, t);
+}
+// 输出：zoom=1 直接展示；否则放大焦点区域（逻辑格 → 像素）
+let cv = off;
+if (ZOOM > 1) {
+  cv = document.createElement('canvas'); cv.width = 1300; cv.height = 780;
+  const o = cv.getContext('2d');
+  o.imageSmoothingEnabled = true;
+  const cx = FX * 64, cy = FY * 64;
+  const sw = 1300 / ZOOM, sh = 780 / ZOOM;
+  let sx = cx - sw / 2, sy = cy - sh / 2;
+  sx = Math.max(0, Math.min(1300 - sw, sx));
+  sy = Math.max(0, Math.min(460 - sh, sy));
+  o.drawImage(off, sx, sy, sw, sh, 0, 0, 1300, 780);
+}
+document.getElementById('stage').appendChild(cv);
+document.title = 'OK ' + MODE + (LOW ? ' low' : '') + ' f' + frames;
+</script>
+</body>
+</html>
