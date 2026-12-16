@@ -159,7 +159,7 @@ await sleep(250);
   // 恢复瞬间状态与 pagehide 时刻逐项全等（说明兜底落盘 + 恢复无损）
   const cmpKeys = ['phase', 'wave', 'wavesCleared', 'gold', 'lives', 'time', 'totalTime', 'waveTime', 'prepareTimer', 'speed', 'modeId', 'dailySeedVal',
     'enemies', 'towers', 'soldiers', 'projectiles', 'zones', 'heroWaves', 'hero', 'skillCd', 'skillUses', 'skillsUsed', 'buildCounts', 'heroKills',
-    'earlyCalls', 'deferredWaveReward', 'earlyKillActive', 'stats', 'waveCount', 'heroCd', 'spawnPtr', 'spawnQueueLen', 'enemySeq', 'soldierSeq', 'towerSeq'];
+    'earlyCalls', 'deferredWaveReward', 'pendingWaveRewards', 'earlyKillActive', 'stats', 'waveCount', 'heroCd', 'spawnPtr', 'spawnQueueLen', 'enemySeq', 'soldierSeq', 'towerSeq'];
   const diffs = cmpKeys.filter((k) => JSON.stringify(boot[k]) !== JSON.stringify(preAtUnload[k]));
   ok(diffs.length === 0, `刷新前后状态逐项全等（pagehide 时刻 ↔ 恢复瞬间；差异项: [${diffs.join(',')}]）`);
   ok(boot.enemies.length > 0 && boot.soldiers.length >= 6 && boot.towers.length === 3 && boot.hero.level === 2, `实体恢复（enemies=${boot.enemies.length} soldiers=${boot.soldiers.length} towers=${boot.towers.length} heroLv=${boot.hero.level}）`);

@@ -90,7 +90,7 @@ for (let f = 0; f < 30 * 300; f++) {
   const al = g1.enemies.filter((e) => !e.dead && !e.leaked);
   const engagedNow = al.some((e) => e.engagedBy) && g1.soldiers.some((s) => s.engagedEnemy);
   const fl = {
-    enemies3: al.length >= 3, engaged: engagedNow, wave4: g1.wave >= 4, early: g1.earlyCalls >= 1 && g1.deferredWaveReward > 0,
+    enemies3: al.length >= 3, engaged: engagedNow, wave4: g1.wave >= 4, early: g1.earlyCalls >= 1,
     earlyActive: g1.earlyKillActive && (f - earlyAt) <= 45, midWave: g1.spawnPtr > 0 && g1.spawnPtr < g1.spawnQueue.length,
     towerCd: g1.towers.some((tw) => tw.cd > 0), heroLv: g1.hero.level >= 2, skills: g1.skillsUsed >= 2,
   };
@@ -106,7 +106,7 @@ console.log(`    快照帧=${snapFrame} wave=${g1.wave} phase=${g1.phase} 循环
 ok(g1.phase === 'wave' && g1.wave >= 3, `快照处于波次进行中（wave=${g1.wave} phase=${g1.phase}）`);
 ok(g1.towers.length === 6 && g1.towers.some((t) => t.level === 4 && t.branch === 'oil'), '快照含多塔与 4 级分支');
 ok(g1.enemies.filter((e) => !e.dead && !e.leaked).length >= 3, `快照含多敌（${g1.enemies.length}）`);
-ok(g1.earlyCalls >= 1 && g1.deferredWaveReward > 0, `快照含提前出波状态（earlyCalls=${g1.earlyCalls} deferredWaveReward=${g1.deferredWaveReward} earlyKillActive=${g1.earlyKillActive}）`);
+ok(g1.earlyCalls >= 1 && g1.lastReward > 0, `快照含提前出波状态（earlyCalls=${g1.earlyCalls} lastReward=${g1.lastReward} earlyKillActive=${g1.earlyKillActive}）`);
 
 // —— 快照前状态富集（确定性补齐各种状态计时，确保恢复后所有行为字段都被覆盖）——
 // 骑士：护盾/等级/目标/前摇/移动指令；技能次数与冷却
@@ -143,7 +143,7 @@ ok(snap.enemies.some((e) => e.stunUntil > 0) && snap.enemies.some((e) => e.taunt
 ok(snap.enemies.some((e) => e.type === 'priest' && e.healTimer === 0.37) && snap.enemies.some((e) => e.type === 'shaman' && e.hasteTimer === 0.21), '快照含祭司 healTimer / 萨满 hasteTimer 等杂项计时');
 ok(snap.enemies.some((e) => e.type === 'idol' && e.summonIdx === 1), '快照含 Boss 召唤进度 summonIdx');
 ok(snap.enemies.some((e) => e.type === 'flyer' && e.hasteUntil > 0 && e.hasteSpeed === 0.2), '快照含飞行敌人加速状态');
-ok(snap.earlyCalls >= 1 && snap.deferredWaveReward > 0, `快照含提前出波状态（earlyCalls=${snap.earlyCalls} deferred=${snap.deferredWaveReward} earlyKillActive=${snap.earlyKillActive}）`);
+ok(snap.earlyCalls >= 1 && snap.lastReward > 0, `快照含提前出波状态（earlyCalls=${snap.earlyCalls} lastReward=${snap.lastReward} earlyKillActive=${snap.earlyKillActive}）`);
 ok(snap.skillUses.meteor < SKILLS.meteor.usesPerRound && snap.skillCd.meteor === 17.25 && snap.buildCounts.barracks === 1, '快照含技能次数/冷却/建塔计数');
 ok(J(clone(snap)) === J(snap), '快照可 JSON 往返且稳定（无 undefined/NaN/Infinity 泄漏）');
 

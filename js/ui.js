@@ -107,7 +107,11 @@ export class UI {
       // T18a 修复：提前召唤提示改由引擎 earlyWave 事件驱动——
       // 旧的「波号差分」判断在每次自然开波（波间倒计时结束 / 波间手动开波）时都会误报
       if (type === 'earlyWave') {
-        this.toast(t(this.lang, 'earlyWaveToast', (data && data.n) || this.game.wave, Math.round(EARLY_KILL_BONUS_PCT * 100)));
+        this.toast(t(this.lang, 'earlyWaveToast', (data && data.n) || this.game.wave, Math.round(EARLY_KILL_BONUS_PCT * 100)), 2400);
+      }
+      // T15 修复：被提前波次的敌人清空 → 该波奖励到账提示（瞬时反馈，避免玩家误以为奖励丢失）
+      if (type === 'waveRewardPaid' && data) {
+        this.toast(t(this.lang, 'earlyClearToast', data.wave, data.reward), 2400);
       }
       // T22：骑士升级 toast（光效由引擎 effect 池负责；升级音由 audio-director 订阅 heroLevelUp）
       if (type === 'heroLevelUp' && data && data.level) {

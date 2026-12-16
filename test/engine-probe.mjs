@@ -181,9 +181,16 @@ ok(bat.engagedBy == null, '飞行敌人不被士兵拦截');
   g3.killEnemy(e1);
   ok(g3.gold === goldA + e1.def.bounty, `窗口前击杀赏金原额 +${e1.def.bounty}`);
   // b-2) 提前召唤第 2 波成功，窗口内击杀赏金 ×(1+15%)
+  const goldPreCall = g3.gold;
   const rOk = g3.startNextWave(true);
   ok(rOk.ok && g3.phase === 'wave' && g3.wave === 2, `提前出波成功 wave=${g3.wave}`);
   ok(g3.earlyKillActive === true, '击杀赏金加成窗口开启');
+  // T15 修复：提前召唤只记账不立即到账；第 1 波敌人已清空，下一帧结算该波奖励
+  ok(g3.gold === goldPreCall && g3.deferredWaveReward === waveReward(1) && g3.pendingWaveRewards.length === 1,
+    `提前召唤仅记账（gold=${g3.gold} deferred=${g3.deferredWaveReward} pending=${g3.pendingWaveRewards.length}）`);
+  g3.update(1 / 30); // 触发结算：第 1 波已无存活敌人
+  ok(g3.gold === goldPreCall + waveReward(1) && g3.deferredWaveReward === 0 && g3.pendingWaveRewards.length === 0,
+    `第 1 波清空后奖励到账 +${waveReward(1)}（gold=${g3.gold}，队列清空）`);
   const e2 = g3.spawnEnemy('militia', { dist: 2, hpScale: 1 });
   const goldB = g3.gold;
   g3.killEnemy(e2);
@@ -200,7 +207,7 @@ ok(bat.engagedBy == null, '飞行敌人不被士兵拦截');
   const goldC = g3.gold;
   g3.killEnemy(e3);
   ok(g3.gold === goldC + e3.def.bounty, '窗口关闭后击杀赏金恢复原额');
-  // c) 波次计数与波间经济：清场后 lastReward = waveReward(2) + 补记的 waveReward(1)
+  // c) 波次计数与波间经济：第 1 波奖励已在清空时单独到账，清场只发当前（第 2）波奖励
   const goldD = g3.gold;
   g3.enemies.length = 0;
   guard = 0;
@@ -209,9 +216,9 @@ ok(bat.engagedBy == null, '飞行敌人不被士兵拦截');
     for (const e of g3.enemies) g3.killEnemy(e);
   }
   ok(g3.phase === 'prepare' && g3.wavesCleared === 2, `清场进入波间 wavesCleared=${g3.wavesCleared}`);
-  const expReward = waveReward(1) + waveReward(2);
-  ok(g3.lastReward === expReward, `波间奖励含补发 ${g3.lastReward}（期望 ${expReward}）`);
-  ok(g3.gold === goldD + expReward, '补发奖励全额入账');
+  const expReward = waveReward(2);
+  ok(g3.lastReward === expReward, `清场奖励仅当前波 ${g3.lastReward}（期望 ${expReward}，第 1 波已即结算）`);
+  ok(g3.gold === goldD + expReward, '当前波奖励全额入账（无重复补发）');
   // a-2) 最后一波不可提前召唤（波号不越界），并正常结算胜利
   let guard2 = 0;
   let lastWaveRejected = false;

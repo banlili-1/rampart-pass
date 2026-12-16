@@ -123,6 +123,8 @@ export class Game {
     this.lastReward = 0;
     // T15：波内提前出波——补记的波间奖励与击杀赏金加成窗口
     this.deferredWaveReward = 0;
+    // T15 修复：已提前召唤、等待该波敌人清空才结算的奖励队列 [{wave, reward}]
+    this.pendingWaveRewards = [];
     this.earlyKillActive = false;
     // T18a：骑士剑气弹道（≤5 同屏，渲染由 renderer 读 game.heroWaves）
     this.heroWaves = [];
@@ -188,6 +190,7 @@ export class Game {
       stats: { kills: this.stats.kills, leaks: this.stats.leaks, damage: this.stats.damage },
       result: this.result ? JSON.parse(JSON.stringify(this.result)) : null,
       lastReward: this.lastReward, deferredWaveReward: this.deferredWaveReward, earlyKillActive: !!this.earlyKillActive,
+      pendingWaveRewards: (this.pendingWaveRewards || []).map((x) => ({ wave: x.wave, reward: x.reward })),
       // ---- 序列号 / 技能 / 统计 ----
       enemySeq: this.enemySeq, soldierSeq: this.soldierSeq, towerSeq: this.towerSeq,
       skillCd: { ...this.skillCd },
@@ -205,7 +208,7 @@ export class Game {
       spawnQueue: this.spawnQueue.map((q) => ({ t: q.t, type: q.type, hpScale: q.hpScale })),
       // ---- 敌人（引用：engagedBy → 士兵 id）----
       enemies: this.enemies.filter((e) => !e.dead && !e.leaked).map((e) => ({
-        id: e.id, type: e.type, hp: e.hp, maxHp: e.maxHp, hpScale: e.hpScale, dist: e.dist, x: e.x, y: e.y,
+        id: e.id, type: e.type, waveNo: e.waveNo || 0, hp: e.hp, maxHp: e.maxHp, hpScale: e.hpScale, dist: e.dist, x: e.x, y: e.y,
         engagedBy: soldierId(e.engagedBy),
         stunUntil: e.stunUntil, burn: (e.burn || []).map((b) => ({ dps: b.dps, remaining: b.remaining })),
         meleeTimer: e.meleeTimer, lastHit: e.lastHit, healTimer: e.healTimer, hasteTimer: e.hasteTimer,
@@ -293,7 +296,7 @@ export class Game {
         if (!isObj(raw) || !fin(raw.id) || !ENEMIES[raw.type] || enemyById.has(raw.id)) return false;
         const maxHp = Math.max(1, num(raw.maxHp, 1));
         const e = {
-          id: raw.id, type: raw.type, def: ENEMIES[raw.type],
+          id: raw.id, type: raw.type, def: ENEMIES[raw.type], waveNo: Math.round(num(raw.waveNo, snap.wave || 1)),
           hp: Math.max(0, Math.min(maxHp, num(raw.hp, maxHp))), maxHp, hpScale: num(raw.hpScale, 1),
           dist: num(raw.dist, 0), x: num(raw.x, 0), y: num(raw.y, 0), engagedBy: null,
           stunUntil: num(raw.stunUntil), burn: [], meleeTimer: num(raw.meleeTimer, 0.6), lastHit: num(raw.lastHit, -99),
@@ -463,6 +466,9 @@ export class Game {
       this.stats = { kills: snap.stats.kills, leaks: snap.stats.leaks, damage: snap.stats.damage };
       this.result = result;
       this.lastReward = snap.lastReward; this.deferredWaveReward = snap.deferredWaveReward; this.earlyKillActive = !!snap.earlyKillActive;
+      this.pendingWaveRewards = (Array.isArray(snap.pendingWaveRewards) ? snap.pendingWaveRewards : [])
+        .filter((x) => isObj(x) && fin(x.wave) && fin(x.reward))
+        .map((x) => ({ wave: Math.round(x.wave), reward: x.reward }));
       this.enemies = enemies;
       this.towers = towers;
       this.soldiers = soldiers;
@@ -617,11 +623,17 @@ export class Game {
         return { ok: false, error: '本波敌人尚未完全入场' };
       }
       if (this.wave >= this.waveCount()) return { ok: false, error: '已是最后一波' };
-      this.deferredWaveReward += waveReward(this.wave);
+      // T15 修复：提前召唤只「记账」，等被提前那一波的敌人清空时立即结算并提示（见 _settlePendingWaveRewards）。
+      // 旧行为把 waveReward 拖到下一波清场才发，玩家击杀完当前波后看不到奖励到账，误以为奖励丢失。
+      // 记账队列 pendingWaveRewards 按波号追踪，等该波敌人清空那一刻即到账，总额不变。
+      const clearedWave = this.wave;
+      const reward = waveReward(clearedWave);
+      this.deferredWaveReward += reward;
+      this.pendingWaveRewards.push({ wave: clearedWave, reward });
       this.earlyKillActive = true;
       this.earlyCalls += 1; // T22：波内提前召唤计数（好战者成就）
-      this.emit('earlyWave', { n: this.wave + 1 });
-      this.launchWave(this.wave + 1);
+      this.emit('earlyWave', { n: clearedWave + 1 });
+      this.launchWave(clearedWave + 1);
       return { ok: true };
     }
     return { ok: false, error: '当前不可开波' };
@@ -1043,6 +1055,7 @@ export class Game {
       id: this.enemySeq++,
       type,
       def,
+      waveNo: this.wave, // T15：标记所属波号，供提前召唤后按波结算奖励
       hp,
       maxHp: hp,
       hpScale: def.boss ? 1 : hpScale,
@@ -1720,7 +1733,26 @@ export class Game {
     }
 
     this.updateEffects(dt);
+    // T15 修复：每帧检查提前召唤记账队列——某波敌人（含漏怪）全部离场即立即结算该波奖励
+    this._settlePendingWaveRewards();
     this.checkState();
+  }
+
+  // T15 修复：被提前召唤的波次，其敌人全部离场（击杀或漏怪）时立即结算该波奖励并提示。
+  // 结算后从 deferredWaveReward 扣除对应额，避免 onWaveCleared 重复发放；总额不变。
+  _settlePendingWaveRewards() {
+    if (!this.pendingWaveRewards || !this.pendingWaveRewards.length) return;
+    for (let i = this.pendingWaveRewards.length - 1; i >= 0; i--) {
+      const item = this.pendingWaveRewards[i];
+      const alive = this.enemies.some((e) => e.waveNo === item.wave && !e.dead && !e.leaked);
+      if (alive) continue;
+      this.gold += item.reward;
+      if (this.gold > this.maxGold) this.maxGold = this.gold;
+      this.lastReward = item.reward;
+      this.deferredWaveReward = Math.max(0, this.deferredWaveReward - item.reward);
+      this.pendingWaveRewards.splice(i, 1);
+      this.emit('waveRewardPaid', { wave: item.wave, reward: item.reward });
+    }
   }
 
   onWaveCleared() {
