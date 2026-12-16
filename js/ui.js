@@ -886,7 +886,7 @@ export class UI {
     if (!(g.mode && g.mode.noSell)) {
       html += `<button class="sell-btn" data-act="sell">${t(L, 'sellRefund')} ${refund} ${L === 'en' ? 'g' : '金'}</button>`;
     } else {
-      html += `<div class="pop-next">${L === 'en' ? 'Towers cannot be sold in Iron mode' : '铁人模式不可出售防御塔'}</div>`;
+      html += `<div class="pop-next">${L === 'en' ? 'No selling in Iron mode' : '铁人模式不可售塔'}</div>`;
     }
     this.el.popover.innerHTML = html;
     this.el.popover.hidden = false;
