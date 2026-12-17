@@ -121,9 +121,9 @@
     <h1>攻击与打击特效增强方案</h1>
     <div class="sub">在保持玩法逻辑与数值完全不变的前提下，让每一次出手都「看得见、打得疼、分得清」</div>
     <div class="badges">
-      <span class="badge">状态 <b>设计稿 · 待确认</b></span>
+      <span class="badge">状态 <b>已实施 · P0/P1/P2 全量</b></span>
       <span class="badge">基线 <b>v38 / 现有 5 类 effect</b></span>
-      <span class="badge">日期 <b>2026-12-16</b></span>
+      <span class="badge">日期 <b>2026-12-16 设计 / 12-17 实施</b></span>
       <span class="badge">形式 <b>纯 Canvas2D · 零素材</b></span>
     </div>
   </div>
@@ -138,7 +138,7 @@
 <section id="overview"><div class="wrap">
   <div class="sec-h"><span class="sec-no">00</span><h2>方案概览</h2><span class="sec-sub">目标 / 边界 / 预算</span></div>
   <div class="grid3">
-    <div class="metric"><div class="n">12</div><div class="l">项特效增强 · 覆盖攻击/命中/暴击/死亡/技能</div></div>
+    <div class="metric"><div class="n">10</div><div class="l">项特效增强（A1–D3，清单为准）· 已全部落地</div></div>
     <div class="metric"><div class="n">≤0.6s</div><div class="l">单个特效最长时长 · 不拖慢战斗节奏</div></div>
     <div class="metric"><div class="n">+15%</div><div class="l">单帧绘制调用上限 · 复用现有粒子池</div></div>
   </div>
@@ -195,7 +195,7 @@
   <div class="group-title">A · 攻击发射与飞行</div>
 
   <div class="fx">
-    <div class="fx-head"><span class="fx-id">A1</span><h3>箭矢三段式 · 蓄力 → 拖尾 → 钉入</h3><span class="tag">P0 · 箭塔/士兵</span></div>
+    <div class="fx-head"><span class="fx-id">A1</span><h3>箭矢三段式 · 蓄力 → 拖尾 → 钉入</h3><span class="tag">P0 · 箭塔/士兵 · 已实施</span></div>
     <div class="fx-body">
       <div class="stage"><canvas id="cv_arrow" width="320" height="140"></canvas><div class="cap"><span>现状</span><span>增强后 →</span></div></div>
       <div class="fx-desc">
@@ -208,7 +208,7 @@
   </div>
 
   <div class="fx">
-    <div class="fx-head"><span class="fx-id">A2</span><h3>剑气残影三连 · 蓄力环 + 命中十字爆闪</h3><span class="tag">P1 · 骑士</span></div>
+    <div class="fx-head"><span class="fx-id">A2</span><h3>剑气残影三连 · 蓄力环 + 命中十字爆闪</h3><span class="tag">P1 · 骑士 · 已实施</span></div>
     <div class="fx-body">
       <div class="stage"><canvas id="cv_slash" width="320" height="140"></canvas><div class="cap"><span>现状</span><span>增强后 →</span></div></div>
       <div class="fx-desc">
@@ -221,7 +221,7 @@
   </div>
 
   <div class="fx">
-    <div class="fx-head"><span class="fx-id">A3</span><h3>法球充能与落点溅射 · 区分三系光束</h3><span class="tag">P1 · 法师/冰霜/电塔</span></div>
+    <div class="fx-head"><span class="fx-id">A3</span><h3>法球充能与落点溅射 · 区分三系光束</h3><span class="tag">P1 · 法师/冰霜/电塔 · 已实施</span></div>
     <div class="fx-body">
       <div class="stage"><canvas id="cv_beam" width="320" height="140"></canvas><div class="cap"><span>现状</span><span>增强后 →</span></div></div>
       <div class="fx-desc">
@@ -237,7 +237,7 @@
   <div class="group-title">B · 命中打击感（核心）</div>
 
   <div class="fx">
-    <div class="fx-head"><span class="fx-id">B1</span><h3>方向性火花 + 受击轮廓闪</h3><span class="tag">P0 · 全攻击</span></div>
+    <div class="fx-head"><span class="fx-id">B1</span><h3>方向性火花 + 受击轮廓闪</h3><span class="tag">P0 · 全攻击 · 已实施</span></div>
     <div class="fx-body">
       <div class="stage"><canvas id="cv_spark" width="320" height="140"></canvas><div class="cap"><span>现状</span><span>增强后 →</span></div></div>
       <div class="fx-desc">
@@ -250,7 +250,7 @@
   </div>
 
   <div class="fx">
-    <div class="fx-head"><span class="fx-id">B2</span><h3>命中顿帧 + 击退位移曲线</h3><span class="tag">P0 · 全攻击</span></div>
+    <div class="fx-head"><span class="fx-id">B2</span><h3>命中顿帧 + 击退位移曲线</h3><span class="tag">P0 · 全攻击 · 已实施</span></div>
     <div class="fx-body">
       <div class="stage"><canvas id="cv_hitstop" width="320" height="140"></canvas><div class="cap"><span>现状</span><span>增强后 →</span></div></div>
       <div class="fx-desc">
@@ -264,7 +264,7 @@
   </div>
 
   <div class="fx">
-    <div class="fx-head"><span class="fx-id">B3</span><h3>伤害飘字 · 普通 / 暴击分级</h3><span class="tag">P1 · 全攻击</span></div>
+    <div class="fx-head"><span class="fx-id">B3</span><h3>伤害飘字 · 普通 / 暴击分级</h3><span class="tag">P1 · 全攻击 · 已实施</span></div>
     <div class="fx-body">
       <div class="stage"><canvas id="cv_dmg" width="320" height="140"></canvas><div class="cap"><span>现状</span><span>增强后 →</span></div></div>
       <div class="fx-desc">
@@ -280,7 +280,7 @@
   <div class="group-title">C · 暴击与特殊状态</div>
 
   <div class="fx">
-    <div class="fx-head"><span class="fx-id">C1</span><h3>暴击专属 · 星芒 + 碎片 + 微震</h3><span class="tag">P0 · 全攻击</span></div>
+    <div class="fx-head"><span class="fx-id">C1</span><h3>暴击专属 · 星芒 + 碎片 + 微震</h3><span class="tag">P0 · 全攻击 · 已实施</span></div>
     <div class="fx-body">
       <div class="stage"><canvas id="cv_crit" width="320" height="140"></canvas><div class="cap"><span>现状</span><span>增强后 →</span></div></div>
       <div class="fx-desc">
@@ -296,7 +296,7 @@
   <div class="group-title">D · 技能与终结表现</div>
 
   <div class="fx">
-    <div class="fx-head"><span class="fx-id">D1</span><h3>陨石火雨 · 预警圈 + 冲击波</h3><span class="tag">P2 · 主动技能</span></div>
+    <div class="fx-head"><span class="fx-id">D1</span><h3>陨石火雨 · 预警圈 + 冲击波</h3><span class="tag">P2 · 主动技能 · 已实施</span></div>
     <div class="fx-body">
       <div class="stage"><canvas id="cv_meteor" width="320" height="140"></canvas><div class="cap"><span>现状</span><span>增强后 →</span></div></div>
       <div class="fx-desc">
@@ -309,7 +309,7 @@
   </div>
 
   <div class="fx">
-    <div class="fx-head"><span class="fx-id">D2</span><h3>寒冰新星 · 冰晶放射 + 霜雾</h3><span class="tag">P2 · 主动技能</span></div>
+    <div class="fx-head"><span class="fx-id">D2</span><h3>寒冰新星 · 冰晶放射 + 霜雾</h3><span class="tag">P2 · 主动技能 · 已实施</span></div>
     <div class="fx-body">
       <div class="stage"><canvas id="cv_frost" width="320" height="140"></canvas><div class="cap"><span>现状</span><span>增强后 →</span></div></div>
       <div class="fx-desc">
@@ -322,7 +322,7 @@
   </div>
 
   <div class="fx">
-    <div class="fx-head"><span class="fx-id">D3</span><h3>死亡碎裂 + 灵魂微光</h3><span class="tag">P2 · 敌人死亡</span></div>
+    <div class="fx-head"><span class="fx-id">D3</span><h3>死亡碎裂 + 灵魂微光</h3><span class="tag">P2 · 敌人死亡 · 已实施</span></div>
     <div class="fx-body">
       <div class="stage"><canvas id="cv_death" width="320" height="140"></canvas><div class="cap"><span>现状</span><span>增强后 →</span></div></div>
       <div class="fx-desc">
@@ -351,6 +351,10 @@
   </div>
   <div class="note"><b>为什么有信心：</b>增强项全部是「短生命周期 + 小尺寸 + 复用池」的绘制，
     且现有渲染器已有 <code>FX_CAP=180</code> 与 <code>lowFx</code> 两套保护机制，本方案是在既有护栏内加内容，不是推翻重来。</div>
+  <div class="note"><b>实际落地：</b>10 项（A1/A2/A3、B1/B2/B3、C1、D1/D2/D3）已全量实施（commit <code>6e8a823</code>）。
+    <code>_fx</code> 粒子池仍为 <code>FX_CAP=180</code> 并新增 critray/ember/iceshard/frostmist/soul 粒子；
+    <code>engine.addEffect</code> 实际采用 400 条硬上限（替代原案 60 软上限）；<code>lowFx</code> 下关闭微震/顿帧/拖尾残影/飘字与新粒子，仅保留基础光条与闪白。
+    回归：<code>sim 26/26</code>、<code>render-smoke</code>、<code>engine-probe</code>、<code>save-resume-probe</code> 全通过。</div>
 </div></section>
 
 <!-- ============ 路线 ============ -->
@@ -383,22 +387,22 @@
 
 <!-- ============ 验收 ============ -->
 <section id="accept"><div class="wrap">
-  <div class="sec-h"><span class="sec-no">06</span><h2>验收标准</h2><span class="sec-sub">确认后再落地</span></div>
+  <div class="sec-h"><span class="sec-no">06</span><h2>验收标准</h2><span class="sec-sub">已实施 · 回归全绿</span></div>
   <div class="card">
     <ul class="check">
       <li>普通命中 / 暴击 / 技能三类反馈在实机截图中可一眼区分</li>
       <li>伤害、射程、冷却、经济等玩法数值零改动（git diff 仅含渲染与文案字段）</li>
-      <li><code>engine-probe</code> / <code>stability-probe</code> / <code>render-smoke</code> / <code>sim 16/16</code> 全绿</li>
+      <li><code>engine-probe</code> / <code>render-smoke</code> / <code>save-resume-probe</code> / <code>sim 26/26</code> 全绿</li>
       <li><code>lowFx</code> 模式无粒子重力与顿帧，帧率不低于基线</li>
       <li>存档恢复（refresh restore）逐字段全等，新增字段有默认值兜底</li>
       <li>全部特效生命周期 ≤0.6s（技能余韵除外），不拖慢战斗节奏</li>
     </ul>
   </div>
-  <div class="note"><b>下一步：</b>请确认是否按 <b>P0 → P1 → P2</b> 全量实施，或只挑其中若干项。
-    确认后我会直接在项目中落地，并给出每阶段的实机截图与回归报告。</div>
+  <div class="note"><b>已实施：</b>按 <b>P0 → P1 → P2</b> 全量落地（<code>js/renderer.js</code> 特效绘制与 <code>js/engine.js</code> 技能预警字段），玩法数值零改动；
+    实机验收页 <code>test/fx-live.html</code> 可逐帧复看 10 项特效。</div>
 </div></section>
 
-<footer>《隘口守卫》特效增强方案 v1.0 · 设计稿 · 所有演示均为实时 Canvas 绘制 · 等待确认后实施</footer>
+<footer>《隘口守卫》特效增强方案 v1.0 · 已实施（P0/P1/P2 全量）· 所有演示均为实时 Canvas 绘制</footer>
 
 <script>
 /* =========================================================

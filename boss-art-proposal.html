@@ -70,12 +70,12 @@
   <div class="wrap">
     <div class="kicker">ART UPGRADE · BOSS</div>
     <h1>Boss 美术升级方案</h1>
-    <div class="sub">已实施 · 保留 5 个 Boss 的角色设定与全部玩法数值，参考图元素 + 暗黑厚涂手绘做部分重画</div>
+    <div class="sub">已实施（T31 重画原 5 个 Boss · T36 新 3 个 Boss 沿用双层墨线）· 角色设定与全部玩法数值保留，参考图元素 + 暗黑手绘排线做部分重画</div>
     <div class="badges">
-      <span class="badge">范围 <b>5 个 Boss</b></span>
+      <span class="badge">范围 <b>8 个 Boss</b>（5 重画 + 3 新增）</span>
       <span class="badge">玩法数值 <b>零改动</b></span>
       <span class="badge">lowFx 降级 <b>保留</b></span>
-      <span class="badge">技法 <b>4 项</b></span>
+      <span class="badge">实际落地 <b>双层墨线 / hatch 排线 / 元素重画</b></span>
     </div>
   </div>
 </header>
@@ -101,7 +101,7 @@
 </section>
 
 <section>
-  <div class="sec-h"><span class="sec-no">02</span><h2>四项可落地技法</h2><span class="sec-sub">每个均为现有绘制函数的替换/叠加</span></div>
+  <div class="sec-h"><span class="sec-no">02</span><h2>四项可落地技法</h2><span class="sec-sub">原案技法 vs 实际落地（T31 / T36）</span></div>
   <div class="cmp">
     <div class="cmp-card">
       <div class="cmp-h"><span class="dot" style="background:var(--gold)"></span><b>T1 · 手绘抖动墨线</b><span class="tag">替换 ink()</span></div>
@@ -121,16 +121,16 @@
     </div>
   </div>
   <table>
-    <tr><th style="width:90px">技法</th><th>实现方式</th><th style="width:200px">影响范围</th></tr>
-    <tr><td><code>T1</code></td><td>轮廓按段重采样，每段加确定性抖动偏移与线宽微变；暗部/下沿线更粗</td><td>Boss 专属 <code>inkB()</code>，其它单位不变</td></tr>
-    <tr><td><code>T2</code></td><td>平滑渐变改为 3–4 层硬边色块 + 少量飞白，模拟厚涂堆叠</td><td>Boss 专属 <code>paint()</code></td></tr>
-    <tr><td><code>T3</code></td><td>亮面由暖白改暖灰、暗面冷紫加深，整体饱和度下调约 25%，偏土色</td><td>Boss 色板常量统一映射</td></tr>
-    <tr><td><code>T4</code></td><td>在 solid 区域叠加斜向短笔触纹理（确定性，不逐帧分配）</td><td>复用 <code>TEX</code> 缓存机制</td></tr>
+    <tr><th style="width:78px">技法</th><th>原案 → 实际落地</th><th style="width:210px">影响范围</th><th style="width:116px">状态</th></tr>
+    <tr><td><code>T1</code></td><td>原案分段抖动重采样 <code>inkB()</code>；<b>实际</b>：<code>_bossInk</code> 开关把 Boss 墨线改为「外重墨 #120c08 ×1.32 + 本色复线 ×0.74」双层手绘粗墨，未做抖动重采样</td><td>全部 Boss；其它单位保持原细墨线</td><td style="color:#9fe08a">已实施（形制调整）</td></tr>
+    <tr><td><code>T2</code></td><td>原案以 <code>paint()</code> 3–4 层硬边色块替换渐变；<b>实际</b>：未替换 <code>F/LG</code> 渐变，改为按参考图做造型元素重画 + 阴影侧排线</td><td>仅 Boss 绘制函数，不改通用渐变引擎</td><td style="color:#e8b84b">调整（未按原案）</td></tr>
+    <tr><td><code>T3</code></td><td>原案色板统一降饱和约 25%；<b>实际</b>：未做全局映射，只在新元素色值上手动取低饱和土色</td><td>Boss 新增元素局部色值</td><td style="color:#e8b84b">部分落地</td></tr>
+    <tr><td><code>T4</code></td><td>原案笔触纹理层；<b>实际</b>：新增 <code>hatch</code> 斜排线瓦片，经 <code>TEX</code> 缓存叠加在甲面/石面/躯干阴影侧</td><td>原 5 个 Boss；<code>lowFx</code> 下跳过该层</td><td style="color:#9fe08a">已实施（形制调整）</td></tr>
   </table>
 </section>
 
 <section>
-  <div class="sec-h"><span class="sec-no">03</span><h2>5 个 Boss 的重绘要点</h2><span class="sec-sub">设定保留 · 参考图元素重画</span></div>
+  <div class="sec-h"><span class="sec-no">03</span><h2>8 个 Boss 的造型与重画要点</h2><span class="sec-sub">5 个原 Boss 重画 · 3 个 T36 新 Boss</span></div>
   <div class="boss-grid" id="bossGrid"></div>
 </section>
 
@@ -140,13 +140,13 @@
     <tr><th style="width:130px">维度</th><th>说明</th></tr>
     <tr><td>玩法数值</td><td>生命 / 护甲 / 移速 / 召唤 / 分裂 / 赏金等全部不变，仅改 <code>renderer.js</code> 绘制代码</td></tr>
     <tr><td>动画状态</td><td>行走 / 攻击蓄势 / 咆哮 cryK / 受击 ringK / 召唤 全部保留并适配新画法</td></tr>
-    <tr><td>性能</td><td>抖动/色块按 key 缓存，低配 <code>lowFx</code> 回退到现有平滑画法</td></tr>
+    <tr><td>性能</td><td>双层墨线纯描边无额外缓存；<code>hatch</code> 走 <code>TEX</code> 缓存；<code>lowFx</code> 下跳过排线层，双层墨线保留</td></tr>
     <tr><td>可读性</td><td>保留发光眼与阵营环锚点，确保暗色 Boss 在各类地表上仍清晰可辨</td></tr>
-    <tr><td>验收</td><td>逐帧截图对比 5 个 Boss + 16 关 sim 通关回归 + e2e 存档无损</td></tr>
+    <tr><td>验收</td><td>无头浏览器逐帧截图 8 个 Boss + 26 关 sim 通关 + render-smoke / engine-probe / save-resume 回归</td></tr>
   </table>
 </section>
 
-<div class="foot">《隘口守卫》· Boss 美术升级方案 · 确认后实施</div>
+<div class="foot">《隘口守卫》· Boss 美术升级方案 · 已实施（T31 0b8b0eb · T36 f655d2d）</div>
 </div>
 
 <script>
@@ -248,16 +248,16 @@ function t4(c){
 /* ---------- 03 Boss 头像 ---------- */
 function drawAvatar(c,type){
   c.clearRect(0,0,88,88);
-  const P={boss:['#a06a56','#6b4040'],warlord:['#8a4a3a','#3a2426'],titan:['#b0703a','#5a2c1c'],idol:['#7d8f63','#4a5a3a'],idolEcho:['#9aa088','#5d6e46']}[type];
+  const P={boss:['#a06a56','#6b4040'],warlord:['#8a4a3a','#3a2426'],titan:['#b0703a','#5a2c1c'],idol:['#7d8f63','#4a5a3a'],idolEcho:['#9aa088','#5d6e46'],toadKing:['#7a9a44','#3c4f20'],bonelord:['#d8cfb4','#5a5242'],clockwork:['#c89a3a','#5a3c10']}[type]||['#8a7a5a','#4a3e2c'];
   poly(c,[[18,72],[20,34],[44,18],[68,34],[70,72]],P[1]);
   poly(c,[[18,72],[20,34],[44,18],[44,72]],P[0]);
   poly(c,[[20,34],[44,18],[68,34],[44,42]],'#c4a674');
   poly(c,[[44,42],[68,34],[70,72],[44,72]],'#3e3040');
   handLine(c,[[18,72],[20,34],[44,18],[68,34],[70,72],[18,72]],'#120c0a',3.2,type.length);
-  if(type==='boss'||type==='warlord'){for(const s of [-1,1]){const B=[[44+s*18,26],[44+s*34,10],[44+s*28,40]];poly(c,B,'#a68a60');handLine(c,[...B,B[0]],'#120c0a',2.4,s+3);}}
-  if(type==='titan'){poly(c,[[22,40],[44,46],[22,56]],'#ff9a3d');poly(c,[[66,40],[44,46],[66,56]],'#ff9a3d');}
+  if(type==='boss'||type==='warlord'||type==='toadKing'||type==='bonelord'){for(const s of [-1,1]){const B=[[44+s*18,26],[44+s*34,10],[44+s*28,40]];poly(c,B,'#a68a60');handLine(c,[...B,B[0]],'#120c0a',2.4,s+3);}}
+  if(type==='titan'||type==='clockwork'){poly(c,[[22,40],[44,46],[22,56]],'#ff9a3d');poly(c,[[66,40],[44,46],[66,56]],'#ff9a3d');}
   if(type==='idol'||type==='idolEcho'){poly(c,[[36,44],[52,44],[48,60],[40,60]],'#c9f27a');}
-  for(const s of [-1,1]){c.fillStyle=type==='idol'?'#c9f27a':'#ff7a3a';c.beginPath();c.ellipse(44+s*10,40,4,3,0,0,TAU);c.fill();}
+  for(const s of [-1,1]){c.fillStyle=(type==='idol'||type==='idolEcho'||type==='bonelord'||type==='clockwork')?'#c9f27a':'#ff7a3a';c.beginPath();c.ellipse(44+s*10,40,4,3,0,0,TAU);c.fill();}
 }
 
 /* ---------- 渲染 ---------- */
@@ -274,6 +274,9 @@ const BOSSES=[
   ['titan','熔岩泰坦','Lava Titan','黑曜岩壳 + 熔岩脉 + 熔核胸腔 + 巨爪','参考骨龙：背部残破黑曜翼（破膜 + 余烬脉）；骨色岩肋 5 道环抱熔核；后掠弯角'],
   ['idol','缚魂巨像','Soul Idol','苔石图腾 + 骨面具 + 缚魂核 + 锁链','参考鹿角骨面图腾：头顶枯木鹿角 + 角挂绿魂提灯；参考牢笼灯幽灵：龛口 4 竖栅 + 铁箍'],
   ['idolEcho','缚魂残像','Idol Echo','断柱残面 + 飘浮碎石 + 魂尾','参考鹿角图腾残片：面具残断鹿角；参考牢笼灯幽灵：飘浮残破魂灯（断笼 + 绿焰）'],
+  ['toadKing','月沼蟾王','Moon Toad King','巨蟾 + 月纹腹 + 芦苇金冠 + 怒吼大口','T36 新增 Boss：月纹腹、金冠宝石、红瞳；自动套用 Boss 双层墨线，无 hatch 排线层'],
+  ['bonelord','骨龙','Bone Dragon','龙头骨 + 破膜骨翼 + 弯角 + 绿焰眼窝','T36 新增 Boss：翼指骨、肋骨躯干、可张下颌；自动套用 Boss 双层墨线'],
+  ['clockwork','发条巨像','Clockwork Colossus','黄铜锅炉躯干 + 胸口钟面 + 肩部齿轮 + 独眼炉灯','T36 新增 Boss：自转齿轮、钟面指针、烟囱蒸汽、活塞拳；自动套用 Boss 双层墨线'],
 ];
 const grid=document.getElementById('bossGrid');
 BOSSES.forEach(([id,name,en,set,up])=>{
