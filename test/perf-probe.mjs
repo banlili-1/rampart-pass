@@ -49,7 +49,10 @@ const candidates = [
 const exe = candidates.find((p) => { try { return fs.existsSync(p); } catch (e) { return false; } });
 if (!exe) { console.log('未找到 Chromium 内核浏览器（可用 STAB_BROWSER 指定）'); process.exit(1); }
 const CDP_PORT = 9700 + Math.floor(Math.random() * 200);
-const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rampart-perf-'));
+// T32：测试临时目录落在 D 盘项目 test/_tmp（不再占 C 盘 TEMP）
+const tmpRoot = path.join(import.meta.dirname, '_tmp');
+try { fs.mkdirSync(tmpRoot, { recursive: true }); } catch (e) {}
+const profileDir = fs.mkdtempSync(path.join(tmpRoot, 'rampart-perf-'));
 const browser = spawn(exe, ['--headless=new', `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profileDir}`, '--window-size=1280,720', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
 let up = false;
 for (let i = 0; i < 60 && !up; i++) {

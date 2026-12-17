@@ -3,6 +3,7 @@ test/_shots_t30/
 test/_shots_t31/
 test/_shots/
 test/_fxlive/
+test/_tmp/
 *.tmp.html
 
 # 依赖与日志

@@ -56,7 +56,10 @@ if (!process.env.STAB_URL) {
   const exe = candidates.find((p) => { try { return fs.existsSync(p); } catch (e) { return false; } });
   if (!exe) { console.log('未找到可用的 Chromium 内核浏览器（可用 STAB_BROWSER 指定路径）'); process.exit(1); }
   if (!CDP_PORT) CDP_PORT = 9400 + Math.floor(Math.random() * 300);
-  profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rampart-stab-'));
+  // T32：测试临时目录落在 D 盘项目 test/_tmp（不再占 C 盘 TEMP）
+  const tmpRoot = path.join(import.meta.dirname, '_tmp');
+  try { fs.mkdirSync(tmpRoot, { recursive: true }); } catch (e) {}
+  profileDir = fs.mkdtempSync(path.join(tmpRoot, 'rampart-stab-'));
   browser = spawn(exe, ['--headless=new', `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profileDir}`, '--autoplay-policy=user-gesture-required', '--window-size=1280,720', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
   let up = false;
   for (let i = 0; i < 60 && !up; i++) {
