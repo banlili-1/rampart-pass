@@ -50,6 +50,10 @@ const TOWER_GROUPS = [
     ['tesla', 1, null, '特斯拉 L1'], ['tesla', 2, null, '特斯拉 L2'], ['tesla', 3, null, '特斯拉 L3'], ['tesla', 4, 'storm', '雷暴塔'], ['tesla', 4, 'overload', '超载塔'],
     ['support', 1, null, '军旗塔 L1'], ['support', 2, null, '军旗塔 L2'], ['support', 3, null, '军旗塔 L3'], ['support', 4, 'drum', '战鼓塔'], ['support', 4, 'radiance', '圣光塔'],
   ]],
+  ['塔形态 D · 炼金塔系 / 巨弩塔系（T36 新增）', [
+    ['venom', 1, null, '炼金塔 L1'], ['venom', 2, null, '炼金塔 L2'], ['venom', 3, null, '炼金塔 L3'], ['venom', 4, 'plague', '瘟疫塔'], ['venom', 4, 'corrode', '蚀甲塔'],
+    ['ballista', 1, null, '巨弩塔 L1'], ['ballista', 2, null, '巨弩塔 L2'], ['ballista', 3, null, '巨弩塔 L3'], ['ballista', 4, 'tyrant', '弑君巨弩'], ['ballista', 4, 'shatter', '裂城弩'],
+  ]],
 ];
 for (const [title, list] of TOWER_GROUPS) {
   const cv = panel(title);
@@ -73,6 +77,8 @@ const ENEMY_GROUPS = [
   ['敌人形态 · 祭司 裂体 群鼠幼体 巨像 荒原狼', ['priest', 'splitter', 'splitterSmall', 'boss', 'wolf']],
   ['敌人形态 · 蝠群 铁甲重骑 萨满 石魔像 战争领主', ['bat', 'cavalry', 'shaman', 'golem', 'warlord']],
   ['敌人形态 · 熔岩泰坦 白骨行者 破阵者 缚魂巨像 缚魂残像', ['titan', 'pilgrim', 'breaker', 'idol', 'idolEcho']],
+  ['敌人形态 · 毒蟾 孢囊 孢芽 岩蟹 焰翼（T36 新增）', ['toad', 'sporepod', 'sporeling', 'rockcrab', 'emberwing']],
+  ['敌人形态 · 死灵术士 月沼蟾王 骨龙 发条巨像（T36 新 Boss）', ['necromancer', 'toadKing', 'bonelord', 'clockwork', 'necromancer']],
 ];
 function enemyState(type, i, attack) {
   const def = ENEMIES[type];
@@ -94,9 +100,9 @@ for (const [title, list] of ENEMY_GROUPS) {
   list.forEach((type, i) => {
     const def = ENEMIES[type];
     const e = enemyState(type, i, false);
-    e.x = (95 + i * 152) / CELL; e.y = 120 / CELL;
+    e.x = (78 + i * 124) / CELL; e.y = 120 / CELL;
     try { renderer.drawEnemy(ctx, e, 3.2); } catch (err) { document.title = 'ERR drawEnemy ' + type + ': ' + err.message; }
-    label(ctx, (def && def.name || type), 95 + i * 152, 120 + 56);
+    label(ctx, (def && def.name || type), 78 + i * 124, 120 + 56);
   });
 }
 // 攻击/特殊姿态面板（含 Boss 咆哮、盾卫灼烧相）

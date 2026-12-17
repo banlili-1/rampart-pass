@@ -224,7 +224,7 @@ const add = (name, v) => bads.push([name, v]);
 add('null', null); add('undefined', undefined); add('number', 42); add('string', 'garbage'); add('array', []);
 add('空对象', {});
 add('schema=0', { ...clone(snap), schema: 0 });
-add('schema=2（未来版本）', { ...clone(snap), schema: 2 });
+add('schema=未来版本', { ...clone(snap), schema: SAVE_SCHEMA + 1 });
 add('schema 缺失', (() => { const c = clone(snap); delete c.schema; return c; })());
 add('mapId 不存在', { ...clone(snap), mapId: 'no_such_map' });
 add('modeId 不存在', { ...clone(snap), modeId: 'no_such_mode' });

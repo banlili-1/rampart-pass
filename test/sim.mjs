@@ -9,14 +9,14 @@ import { buildRoadPoints } from '../js/config.js';
 // 通用塔种循环：前 4 位全部可对空（arrow/mage/tesla/frost），保证空袭关前期不裸奔
 const TYPE_CYCLE_GROUND = ['arrow', 'mage', 'tesla', 'frost', 'barracks', 'artillery', 'support',
   'arrow', 'mage', 'artillery', 'tesla', 'frost', 'barracks', 'mage', 'arrow', 'support',
-  'artillery', 'tesla', 'mage', 'frost'];
+  'artillery', 'tesla', 'mage', 'frost', 'venom', 'ballista'];
 // 空袭关（飞行占比高）：几乎全程对空火力，仅留 1 座兵营处理地面杂兵
 const TYPE_CYCLE_AIR = ['arrow', 'mage', 'tesla', 'frost', 'arrow', 'mage', 'tesla', 'barracks',
   'arrow', 'mage', 'tesla', 'frost', 'arrow', 'mage', 'tesla', 'support',
-  'arrow', 'mage', 'tesla', 'frost'];
+  'arrow', 'mage', 'tesla', 'frost', 'venom'];
 const BRANCH = {
   arrow: 'marksman', barracks: 'paladin', mage: 'arcane', artillery: 'heavy',
-  frost: 'glacier', tesla: 'storm', support: 'drum',
+  frost: 'glacier', tesla: 'storm', support: 'drum', venom: 'corrode', ballista: 'tyrant',
 };
 
 // 按地图塔位生成建造序：按「路径覆盖时长」降序（U 型弯 / 双排覆盖优先）；

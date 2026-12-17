@@ -15,7 +15,7 @@ const SLOT_BY_ID = Object.fromEntries(SLOTS.map((s) => [s.id, s]));
 
 // T24：对局快照 schema 版本。快照结构（字段增删 / 引用方式 / 语义）变更时必须 +1；
 // 旧版本或未来版本快照在 importState / 存档包装层会被静默丢弃。
-export const SAVE_SCHEMA = 1;
+export const SAVE_SCHEMA = 2;
 
 // 切换活动地图后同步路径与塔位索引（由 useMap 调用方依次调用）
 export function syncMap() {
@@ -236,7 +236,7 @@ export class Game {
         x0: p.x0, y0: p.y0, x1: p.x1, y1: p.y1, t: p.t, ttl: p.ttl, splash: p.splash, damage: p.damage,
         oil: !!p.oil, zoneDps: p.zoneDps, zoneDuration: p.zoneDuration, zoneRadius: p.zoneRadius, kind: p.kind,
       })),
-      zones: this.zones.map((z) => ({ x: z.x, y: z.y, r: z.r, remaining: z.remaining, dps: z.dps })),
+      zones: this.zones.map((z) => ({ x: z.x, y: z.y, r: z.r, remaining: z.remaining, dps: z.dps, air: !!z.air, venom: !!z.venom })),
       heroWaves: this.heroWaves.filter((w) => !w.done).map((w) => ({
         x: w.x, y: w.y, target: enemyId(w.target), lastX: w.lastX, lastY: w.lastY, speed: w.speed, ttl: w.ttl,
         kind: w.kind || 'heroWave', face: w.face, vx: w.vx, vy: w.vy, expired: !!w.expired,
@@ -393,7 +393,7 @@ export class Game {
       for (const raw of snap.zones) {
         if (!isObj(raw) || !fin(raw.x) || !fin(raw.y) || !fin(raw.r) || !fin(raw.remaining) || !fin(raw.dps)) return false;
         if (raw.remaining <= 0) continue;
-        zones.push({ x: raw.x, y: raw.y, r: Math.max(0.05, raw.r), remaining: raw.remaining, dps: num(raw.dps) });
+        zones.push({ x: raw.x, y: raw.y, r: Math.max(0.05, raw.r), remaining: raw.remaining, dps: num(raw.dps), air: !!raw.air, venom: !!raw.venom });
       }
       const heroWaves = [];
       for (const raw of snap.heroWaves) {
@@ -1100,7 +1100,7 @@ export class Game {
     if (!e || e.dead) return;
     e.lastHitSource = (opts && opts.source) || null; // T22：击杀归因（致命一击来源，供骑士经验结算）
     let dmg = amount;
-    if (kind === 'physical') dmg *= 1 - (e.def.armor || 0);
+    if (kind === 'physical') dmg *= 1 - (e.def.armor || 0) * (1 - Math.min(1, Math.max(0, opts.armorPierce || 0)));
     e.hp -= dmg;
     e.lastHit = this.time;
     e.flash = 0.1;
@@ -1535,6 +1535,42 @@ export class Game {
     }
   }
 
+  fireVenom(t, st, e) {
+    const tx = e.x, ty = e.y;
+    this.addEffect({ type: 'ring', x: tx, y: ty, r0: 0.22, r1: st.splash, color: '#a8e05a', ttl: 0.3, max: 0.3, variant: 'venom' });
+    this.addEffect({ type: 'puff', x: tx, y: ty, r: st.splash * 0.55, color: '#9bd85a', ttl: 0.35, max: 0.35, kind: 'venom' });
+    this._sndEmit('towerFire', { type: t.type }, 'towerFire.' + t.type, 0.08);
+    for (const o of this.enemies) {
+      if (o.dead || o.leaked) continue;
+      if (dist(o.x, o.y, tx, ty) <= st.splash + (o.def.radius || 0) * 0.4) {
+        let dmg = st.damage * (o === e ? 1 : 0.78);
+        if (st.armorBonus && (o.def.armor || 0) > 0) dmg *= 1 + st.armorBonus;
+        this.applyDamage(o, dmg, 'magic');
+      }
+    }
+    this.zones.push({ x: tx, y: ty, r: st.cloudRadius, remaining: st.cloudDuration, dps: st.cloudDps, air: true, venom: true });
+    if (this.zones.length > 60) this.zones.splice(0, this.zones.length - 60);
+    this._sndEmit('towerHit', { type: t.type }, 'towerHit.' + t.type, 0.1);
+  }
+
+  fireBallista(t, st, e) {
+    let dmg = st.damage;
+    if (st.bossBonus && e.def.boss) dmg *= 1 + st.bossBonus;
+    this.addEffect({ type: 'beam', x1: t.x, y1: t.y - 0.86, x2: e.x, y2: e.y - 0.12, color: '#ffe6a0', ttl: 0.12, max: 0.12, variant: 'bolt' });
+    this._sndEmit('towerFire', { type: t.type }, 'towerFire.' + t.type, 0.08);
+    this.applyDamage(e, dmg, 'physical', { armorPierce: st.armorPierce || 0 });
+    if (st.splash) {
+      this.addEffect({ type: 'ring', x: e.x, y: e.y, r0: 0.3, r1: st.splash, color: '#ffd88a', ttl: 0.28, max: 0.28 });
+      for (const o of this.enemies) {
+        if (o.dead || o.leaked || o === e || o.def.flying) continue;
+        if (dist(o.x, o.y, e.x, e.y) <= st.splash + (o.def.radius || 0) * 0.4) {
+          this.applyDamage(o, st.damage * 0.6, 'physical', { armorPierce: st.armorPierce || 0 });
+        }
+      }
+    }
+    this._sndEmit('towerHit', { type: t.type }, 'towerHit.' + t.type, 0.1);
+  }
+
   fireFrost(t, st, e) {
     const tx = e.x, ty = e.y;
     this.addEffect({ type: 'beam', x1: t.x, y1: t.y - 0.75, x2: tx, y2: ty, color: '#9fe8ff', ttl: 0.16, max: 0.16, variant: 'frost' });
@@ -1636,6 +1672,24 @@ export class Game {
       if (!targets.length) { t.cd = 0; continue; }
       targets.sort((a, b) => b.dist - a.dist);
 
+      if (t.type === 'venom') {
+        this.fireVenom(t, st, targets[0]);
+        t.cd = st.cooldown;
+        continue;
+      }
+      if (t.type === 'ballista') {
+        let best = null, bestScore = -Infinity;
+        for (const e of this.enemies) {
+          if (e.dead || e.leaked || e.def.flying) continue;
+          if (dist(t.x, t.y, e.x, e.y) > st.range) continue;
+          const score = (e.def.boss ? 1e7 : 0) + e.hp * (1 + (e.def.armor || 0));
+          if (score > bestScore) { bestScore = score; best = e; }
+        }
+        if (!best) { t.cd = 0; continue; }
+        this.fireBallista(t, st, best);
+        t.cd = st.cooldown;
+        continue;
+      }
       if (t.type === 'frost') {
         this.fireFrost(t, st, targets[0]);
         t.cd = st.cooldown;
@@ -1683,7 +1737,8 @@ export class Game {
     for (const z of this.zones) {
       z.remaining -= dt;
       for (const e of this.enemies) {
-        if (e.dead || e.leaked || e.def.flying) continue;
+        if (e.dead || e.leaked) continue;
+        if (e.def.flying && !z.air) continue;
         if (dist(e.x, e.y, z.x, z.y) <= z.r) this.applyDamage(e, z.dps * dt, 'magic');
       }
     }

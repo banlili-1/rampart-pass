@@ -27,8 +27,8 @@ export class Sound {
     // T20b 敌型音色分档表（与 config.js ENEMIES 的 armor/melee/flying 对齐；未知类型回落轻档）
     this._stepIron = { shield: 1, cavalry: 1, golem: 1, boss: 1, warlord: 1, titan: 1, idol: 1 };        // armor≥0.3 铁靴
     this._meleeHeavy = { shield: 1, cavalry: 1, golem: 1, boss: 1, warlord: 1, titan: 1, breaker: 1, idol: 1, idolEcho: 1 }; // 重锤
-    this._dieBoss = { boss: 1, warlord: 1, titan: 1, idol: 1 };
-    this._dieHeavy = { shield: 1, cavalry: 1, golem: 1, breaker: 1, idolEcho: 1 };
+    this._dieBoss = { boss: 1, warlord: 1, titan: 1, idol: 1, toadKing: 1, bonelord: 1, clockwork: 1 };
+    this._dieHeavy = { shield: 1, cavalry: 1, golem: 1, breaker: 1, idolEcho: 1, rockcrab: 1, toad: 1, necromancer: 1 };
     this._flying = { flyer: 1, bat: 1 };
     // P0 加固：音频自愈状态。
     // _armed=true 表示「本页需要音频」（由 init() 或 arm() 置位）；之后任意用户手势都会尝试创建/恢复 AudioContext，
@@ -455,6 +455,14 @@ export class Sound {
           this.play('cannon');
         } else if (ft === 'arrow' || ft === 'mage' || ft === 'frost' || ft === 'tesla') {
           this.play(ft);
+        } else if (ft === 'venom') {
+          if (!this._ok('venomFire', 140)) return;
+          this._noise(0.1, 1800, 0.03, 'bandpass');
+          this._tone(240, 0.16, 'sine', 0.035, 120);
+        } else if (ft === 'ballista') {
+          if (!this._ok('ballistaFire', 160)) return;
+          this._tone(150, 0.12, 'square', 0.05, 70);
+          this._noise(0.08, 900, 0.035, 'lowpass');
         } else {
           if (!this._ok('towerFire', 150)) return;
           this._tone(600, 0.06, 'triangle', 0.03, 380);

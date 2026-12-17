@@ -238,7 +238,7 @@ body {
 }
 .pop-close:hover { color: #b0463a; }
 
-.build-list { display: flex; flex-direction: column; gap: 6px; }
+.build-list { display: flex; flex-direction: column; gap: 6px; max-height: min(62vh, 486px); overflow-y: auto; padding-right: 2px; }
 
 .build-opt {
   display: flex;

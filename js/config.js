@@ -348,9 +348,57 @@ export const TOWERS = {
       },
     },
   },
+  venom: {
+    name: '炼金塔', en: 'Alchemist Tower',
+    glyph: '毒',
+    role: '毒云持续伤害 · 无视护甲 · 可对空', roleEn: 'Poison cloud · ignores armor · hits air',
+    color: '#5c7a2e', accent: '#c9e45a',
+    costs: [95, 85, 115, 170],
+    levels: [
+      { damage: 20, cooldown: 1.7, range: 3.6, splash: 1.25, cloudDps: 15, cloudDuration: 3.2, cloudRadius: 1.45, targets: 1 },
+      { damage: 30, cooldown: 1.6, range: 3.9, splash: 1.35, cloudDps: 23, cloudDuration: 3.6, cloudRadius: 1.55, targets: 1 },
+      { damage: 44, cooldown: 1.5, range: 4.2, splash: 1.45, cloudDps: 34, cloudDuration: 4.0, cloudRadius: 1.7, targets: 1 },
+    ],
+    branches: {
+      plague: {
+        name: '瘟疫塔', en: 'Plague Tower', glyph: '瘟', color: '#3f8a3a',
+        desc: '毒云持续 6 秒、范围更大，毒云每秒伤害 +60%', descEn: 'Cloud lasts 6s, wider area, +60% cloud DPS',
+        stats: { damage: 58, cooldown: 1.45, range: 4.4, splash: 1.6, cloudDps: 55, cloudDuration: 6, cloudRadius: 2.1, targets: 1 },
+      },
+      corrode: {
+        name: '蚀甲塔', en: 'Corroder Tower', glyph: '蚀', color: '#b08a1a',
+        desc: '冲击伤害 +80%，对护甲单位额外 +50%，毒云 4 秒', descEn: 'Impact +80%, +50% vs armored, 4s cloud',
+        stats: { damage: 125, cooldown: 1.35, range: 4.35, splash: 1.5, cloudDps: 30, cloudDuration: 4.0, cloudRadius: 1.6, armorBonus: 0.5, targets: 1 },
+      },
+    },
+  },
+  ballista: {
+    name: '巨弩塔', en: 'Ballista Tower',
+    glyph: '弩',
+    role: '超远狙击 · 优先重甲与 Boss · 仅对地', roleEn: 'Long-range sniper · prioritizes bosses · ground only',
+    color: '#6a5636', accent: '#e6c96a',
+    costs: [110, 95, 135, 195],
+    levels: [
+      { damage: 75, cooldown: 2.1, range: 6.0, armorPierce: 0.25, targets: 1 },
+      { damage: 120, cooldown: 2.0, range: 6.4, armorPierce: 0.30, targets: 1 },
+      { damage: 180, cooldown: 1.9, range: 6.9, armorPierce: 0.35, targets: 1 },
+    ],
+    branches: {
+      tyrant: {
+        name: '弑君巨弩', en: "Tyrant's Bane", glyph: '弑', color: '#8a2a2a',
+        desc: '射程 8.5，护甲穿透 60%，对 Boss 伤害 +70%', descEn: 'Range 8.5, 60% armor pierce, +70% vs bosses',
+        stats: { damage: 420, cooldown: 2.5, range: 8.5, armorPierce: 0.6, bossBonus: 0.7, targets: 1 },
+      },
+      shatter: {
+        name: '裂城弩', en: 'Siegebreaker Ballista', glyph: '裂', color: '#8a5a20',
+        desc: '命中范围溅射 1.5 格（物理），单发 230', descEn: '230 damage with 1.5-cell physical splash',
+        stats: { damage: 230, cooldown: 1.8, range: 7.0, armorPierce: 0.3, splash: 1.5, targets: 1 },
+      },
+    },
+  },
 };
 
-export const TOWER_ORDER = ['arrow', 'barracks', 'mage', 'artillery', 'frost', 'tesla', 'support'];
+export const TOWER_ORDER = ['arrow', 'barracks', 'mage', 'artillery', 'frost', 'tesla', 'support', 'venom', 'ballista'];
 
 // ================= 敌人 =================
 
@@ -445,6 +493,51 @@ export const ENEMIES = {
     name: '缚魂残像', en: 'Idol Echo', hp: 950, speed: 2.0, armor: 0.12, bounty: 60, leak: 3, melee: 24,
     radius: 0.34, color: '#7d8f63',
   },
+  // ---- T36 新敌型（林沼 / 荒墟主题：小怪 + Boss） ----
+  toad: {
+    name: '毒蟾', en: 'Bog Toad', hp: 210, speed: 1.25, armor: 0.15, bounty: 14, leak: 2, melee: 12,
+    radius: 0.30, color: '#6f8f3f',
+    regen: { pct: 0.015, delay: 1.5 },
+  },
+  sporepod: {
+    name: '孢囊', en: 'Spore Pod', hp: 85, speed: 1.9, armor: 0, bounty: 7, leak: 1, melee: 5,
+    radius: 0.22, color: '#c9a34e',
+    split: { type: 'sporeling', count: 2 },
+  },
+  sporeling: {
+    name: '孢芽', en: 'Sporeling', hp: 26, speed: 2.7, armor: 0, bounty: 2, leak: 1, melee: 4,
+    radius: 0.15, color: '#d8c26a',
+  },
+  rockcrab: {
+    name: '岩蟹', en: 'Rock Crab', hp: 380, speed: 1.0, armor: 0.60, bounty: 20, leak: 2, melee: 18,
+    radius: 0.32, color: '#8a6a5a',
+  },
+  emberwing: {
+    name: '焰翼', en: 'Emberwing', hp: 130, speed: 2.6, armor: 0.15, bounty: 12, leak: 2, melee: 0,
+    radius: 0.25, color: '#e07a3a', flying: true,
+  },
+  necromancer: {
+    name: '死灵术士', en: 'Necromancer', hp: 260, speed: 1.3, armor: 0.15, bounty: 24, leak: 2, melee: 10,
+    radius: 0.28, color: '#8a6aa8',
+    heal: { radius: 2.6, pct: 0.06, interval: 4 },
+  },
+  toadKing: {
+    name: '月沼蟾王', en: 'Moon Toad King', hp: 3600, speed: 1.0, armor: 0.30, bounty: 280, leak: 6, melee: 60,
+    radius: 0.52, color: '#5f7a3a', boss: true,
+    summonAt: [0.75, 0.5, 0.25], summonType: 'toad', summonCount: 2,
+    heal: { radius: 2.8, pct: 0.025, interval: 4 },
+  },
+  bonelord: {
+    name: '骨龙', en: 'Bone Dragon', hp: 4600, speed: 1.30, armor: 0.35, bounty: 340, leak: 8, melee: 72,
+    radius: 0.54, color: '#d8cfb8', boss: true,
+    summonAt: [0.7, 0.4], summonType: 'emberwing', summonCount: 3,
+  },
+  clockwork: {
+    name: '发条巨像', en: 'Clockwork Colossus', hp: 5200, speed: 1.05, armor: 0.58, bounty: 380, leak: 9, melee: 86,
+    radius: 0.56, color: '#b08a4a', boss: true,
+    summonAt: [0.68, 0.35], summonType: 'rockcrab', summonCount: 2,
+    regen: { pct: 0.008, delay: 1.5 },
+  },
 };
 
 export const ENEMY_TRAITS = {
@@ -468,6 +561,15 @@ export const ENEMY_TRAITS = {
   breaker: { zh: '重锤专拆士兵；冰霜减速+双兵营轮换克制', en: 'Smashes blockers; counter with frost slow and rotating barracks' },
   idol: { zh: 'Boss：66/33% 血量召唤破阵者，死亡分裂为 2 个缚魂残像', en: 'Boss: summons Linebreakers at 66/33% HP, splits into 2 Echoes on death' },
   idolEcho: { zh: '巨像分裂产物：速度快、血量中等', en: 'Idol split spawn: fast, mid HP' },
+  toad: { zh: '脱战 1.5s 后缓慢回血；毒云与爆发克制', en: 'Slowly regenerates out of combat; counter with poison clouds and burst' },
+  sporepod: { zh: '死亡分裂 2 个孢芽；怕溅射', en: 'Splits into 2 Sporelings on death; weak to splash' },
+  sporeling: { zh: '孢囊分裂产物：速度很快、血量极低', en: 'Spore Pod spawn: very fast, very fragile' },
+  rockcrab: { zh: '物理减伤 60%；用法师/蚀甲/毒云克制', en: '60% physical resist; counter with magic, corroder or poison' },
+  emberwing: { zh: '高速飞行，仅对空塔可打', en: 'Fast flyer; only air-capable towers hit it' },
+  necromancer: { zh: '每 4s 治疗周围敌人；优先击杀', en: 'Heals nearby enemies every 4s; kill first' },
+  toadKing: { zh: 'Boss：75/50/25% 血量召唤毒蟾，并持续治疗周围友军', en: 'Boss: summons Bog Toads at 75/50/25% HP and heals nearby allies' },
+  bonelord: { zh: 'Boss：70/40% 血量召唤焰翼群', en: 'Boss: summons Emberwings at 70/40% HP' },
+  clockwork: { zh: 'Boss：68/35% 血量召唤岩蟹，脱战自修，护甲极高', en: 'Boss: summons Rock Crabs at 68/35% HP, self-repairs out of combat, heavy armor' },
 };
 
 // ================= 主动技能 / 英雄 =================
@@ -517,7 +619,9 @@ export const HERO_XP = {
   shield: 5, cavalry: 5, priest: 5, shaman: 5, splitter: 5, pilgrim: 5, breaker: 5,
   flyer: 4, bat: 4,
   golem: 10, idolEcho: 10,
+  toad: 6, sporepod: 4, sporeling: 3, rockcrab: 6, emberwing: 5, necromancer: 8,
   boss: 50, warlord: 50, titan: 50, idol: 50,
+  toadKing: 50, bonelord: 50, clockwork: 50,
 };
 
 // T22 升级阈值与成长幅度：累计经验达到 thresholds[n-1] 升到 Lv(n+1)，Lv6 封顶；
@@ -1133,6 +1237,302 @@ const WAVES_FROST_POLAR = [
 
 // ---- 基础地图定义（地形 / 场景资源，可被多个关卡复用） ----
 
+const GROVE_ANCHORS = // T36 新地图：斜置回环（斜椭圆外环绕行 + 中廊入城，基地居中偏右 R=1.5）
+[
+    { x: 1.5, y: 1.95 }, { x: 14, y: 1.35 }, { x: 28.55, y: 4.45 }, { x: 29.25, y: 7.1 },
+    { x: 25.8, y: 10.35 }, { x: 15, y: 10.9 }, { x: 6, y: 9.55 }, { x: 4.15, y: 6.4 },
+    { x: 13, y: 5.35 }, { x: 21.6, y: 5.05 },
+  ];
+const GROVE_SWING = mkSwing(10, 0.03);
+const GROVE_CORNER_R = 1.5;
+const GROVE_SLOTS = [
+    { id: 'A', x: 3.16, y: 3.08 }, { id: 'B', x: 6.54, y: 2.91 }, { id: 'C', x: 10.28, y: 2.72 }, { id: 'D', x: 13.89, y: 2.56 },
+    { id: 'E', x: 17.39, y: 3.31 }, { id: 'F', x: 21.59, y: 1.72 }, { id: 'G', x: 24.74, y: 4.85 }, { id: 'H', x: 29.47, y: 4.08 },
+    { id: 'I', x: 27.32, y: 7.28 }, { id: 'J', x: 25.08, y: 9.19 }, { id: 'K', x: 21.42, y: 9.39 }, { id: 'L', x: 17.66, y: 9.55 },
+    { id: 'M', x: 14.17, y: 9.58 }, { id: 'N', x: 10.41, y: 8.97 }, { id: 'O', x: 6.87, y: 8.47 }, { id: 'P', x: 4.68, y: 5.73 },
+    { id: 'Q', x: 9.28, y: 7.03 }, { id: 'R', x: 12.81, y: 4.16 }, { id: 'S', x: 16.69, y: 6.44 }, { id: 'T', x: 19.56, y: 3.91 },
+  ];
+const RUINS_ANCHORS = // T36 新地图：四列宽幅竖流弯（4 条 S 竖列 + 大圆角折返，基地东北角 R=1.15）
+[
+    { x: 1.5, y: 1.8 }, { x: 3.9, y: 1.8 }, { x: 5.2, y: 3.35 }, { x: 2.6, y: 4.9 },
+    { x: 5.2, y: 6.45 }, { x: 2.6, y: 8 }, { x: 3.9, y: 10.3 }, { x: 7.6, y: 10.66 },
+    { x: 11.9, y: 10.3 }, { x: 13.2, y: 8.75 }, { x: 10.6, y: 7.2 }, { x: 13.2, y: 5.65 },
+    { x: 10.6, y: 4.1 }, { x: 11.9, y: 1.8 }, { x: 15.9, y: 1.46 }, { x: 19.9, y: 1.8 },
+    { x: 21.2, y: 3.35 }, { x: 18.6, y: 4.9 }, { x: 21.2, y: 6.45 }, { x: 18.6, y: 8 },
+    { x: 19.9, y: 10.3 }, { x: 23.4, y: 10.66 }, { x: 27, y: 10.3 }, { x: 28.3, y: 8.75 },
+    { x: 25.7, y: 7.2 }, { x: 28.3, y: 5.65 }, { x: 25.7, y: 4.1 }, { x: 27, y: 1.8 },
+    { x: 28.9, y: 2.2 },
+  ];
+const RUINS_SWING = mkSwing(29, 0.02);
+const RUINS_CORNER_R = 1.15;
+const RUINS_SLOTS = [
+    { id: 'A', x: 3.34, y: 3 }, { id: 'B', x: 5.65, y: 4.13 }, { id: 'C', x: 3.04, y: 6.55 }, { id: 'D', x: 4.21, y: 8.42 },
+    { id: 'E', x: 5.51, y: 9.25 }, { id: 'F', x: 8.06, y: 9.42 }, { id: 'G', x: 11.2, y: 9.15 }, { id: 'H', x: 12.81, y: 7.12 },
+    { id: 'I', x: 11.16, y: 5.59 }, { id: 'J', x: 10.02, y: 2.72 }, { id: 'K', x: 13.68, y: 2.85 }, { id: 'L', x: 16.61, y: 2.72 },
+    { id: 'M', x: 19.3, y: 2.95 }, { id: 'N', x: 18.31, y: 4.04 }, { id: 'O', x: 21.27, y: 7.5 }, { id: 'P', x: 20.47, y: 8.85 },
+    { id: 'Q', x: 22.32, y: 9.33 }, { id: 'R', x: 25.25, y: 9.27 }, { id: 'S', x: 29, y: 9.01 }, { id: 'T', x: 26.03, y: 5.61 },
+    { id: 'U', x: 24.93, y: 4.01 }, { id: 'V', x: 27.84, y: 0.77 },
+  ];
+
+// T36：新关卡波次（紧凑写法：行=波，组=[敌型,数量]）
+const W = (rows) => rows.map((groups) => ({ groups }));
+
+const WAVES_GROVE = W([
+  [['militia',9]],
+  [['toad',3],['scout',6]],
+  [['sporepod',4],['wolf',5]],
+  [['emberwing',3],['bat',6]],
+  [['toad',4],['sporepod',4],['shield',2]],
+  [['necromancer',1],['wolf',6]],
+  [['emberwing',4],['bat',6],['swarm',6]],
+  [['rockcrab',1],['toad',4],['shield',3]],
+  [['golem',1],['sporepod',6]],
+  [['necromancer',1],['toad',4],['cavalry',2]],
+  [['cavalry',3],['emberwing',4],['sporepod',4]],
+  [['toadKing',1],['toad',2],['sporepod',3]],
+  [['golem',2],['necromancer',1],['bat',7]],
+  [['rockcrab',2],['cavalry',3],['emberwing',4]],
+  [['splitter',4],['toad',4],['priest',2]],
+  [['pilgrim',2],['sporepod',6],['emberwing',4]],
+  [['golem',2],['cavalry',3],['necromancer',1]],
+  [['toadKing',1],['necromancer',1],['toad',4],['emberwing',4]],
+]);
+
+const WAVES_RUINS = W([
+  [['militia',9]],
+  [['toad',3],['scout',5]],
+  [['rockcrab',1],['sporepod',4]],
+  [['emberwing',3],['wolf',5]],
+  [['necromancer',1],['toad',3],['shield',2]],
+  [['cavalry',2],['rockcrab',1],['bat',6]],
+  [['golem',1],['sporepod',5]],
+  [['necromancer',1],['emberwing',4],['cavalry',2]],
+  [['golem',2],['toad',4],['bat',6]],
+  [['rockcrab',2],['cavalry',3],['priest',2]],
+  [['emberwing',4],['wolf',7],['sporepod',4]],
+  [['golem',2],['necromancer',1],['toad',4]],
+  [['pilgrim',2],['sporepod',6],['bat',6]],
+  [['clockwork',1],['rockcrab',1]],
+  [['cavalry',3],['emberwing',4],['priest',2]],
+  [['golem',2],['toad',4],['necromancer',1]],
+  [['splitter',4],['rockcrab',2],['cavalry',3]],
+  [['pilgrim',3],['golem',2],['emberwing',4]],
+  [['clockwork',1],['necromancer',1],['rockcrab',2],['emberwing',3]],
+]);
+
+const WAVES_DUNES_EMBER = W([
+  [['militia',10]],
+  [['toad',3],['scout',6]],
+  [['sporepod',4],['wolf',6]],
+  [['emberwing',3],['bat',6]],
+  [['rockcrab',2],['toad',3]],
+  [['necromancer',1],['cavalry',2]],
+  [['golem',1],['emberwing',4],['sporepod',4]],
+  [['toad',4],['priest',1],['shield',3]],
+  [['rockcrab',2],['cavalry',3],['bat',6]],
+  [['toadKing',1],['toad',2],['emberwing',3]],
+  [['golem',2],['necromancer',1],['sporepod',5]],
+  [['cavalry',3],['emberwing',4],['wolf',6]],
+  [['rockcrab',2],['cavalry',3],['priest',2]],
+  [['pilgrim',2],['toad',4],['bat',6]],
+  [['golem',2],['necromancer',1],['rockcrab',1]],
+  [['cavalry',3],['emberwing',5],['shield',3]],
+  [['splitter',4],['golem',2],['priest',2]],
+  [['rockcrab',2],['toad',5],['emberwing',4]],
+  [['pilgrim',3],['cavalry',3],['necromancer',1]],
+  [['bonelord',1],['emberwing',4],['rockcrab',1]],
+]);
+
+const WAVES_GROVE_ROT = W([
+  [['militia',10]],
+  [['toad',4],['scout',5]],
+  [['sporepod',4],['wolf',6]],
+  [['emberwing',3],['bat',6]],
+  [['rockcrab',1],['toad',4],['shield',2]],
+  [['necromancer',1],['sporepod',5]],
+  [['emberwing',4],['golem',1]],
+  [['toad',4],['cavalry',2],['priest',1]],
+  [['golem',2],['sporepod',5],['bat',6]],
+  [['toadKing',1],['toad',2],['necromancer',1]],
+  [['cavalry',3],['toad',4],['priest',2]],
+  [['golem',2],['emberwing',4],['bat',6]],
+  [['pilgrim',2],['sporepod',6],['rockcrab',1]],
+  [['necromancer',1],['toad',4],['cavalry',3]],
+  [['breaker',1],['golem',2],['emberwing',4]],
+  [['toadKing',1],['rockcrab',2],['emberwing',4]],
+  [['splitter',5],['toad',4],['priest',2]],
+  [['pilgrim',3],['golem',2],['cavalry',3]],
+  [['necromancer',2],['sporepod',6],['bat',7]],
+  [['golem',3],['rockcrab',2],['emberwing',4]],
+  [['bonelord',1],['necromancer',1],['toad',4]],
+]);
+
+const WAVES_FROST_HOWL = W([
+  [['militia',10]],
+  [['wolf',5],['scout',4]],
+  [['emberwing',3],['bat',6]],
+  [['toad',3],['rockcrab',1]],
+  [['cavalry',2],['sporepod',4]],
+  [['golem',1],['emberwing',3],['wolf',5]],
+  [['necromancer',1],['shield',3]],
+  [['toad',4],['cavalry',2],['bat',6]],
+  [['rockcrab',2],['emberwing',4],['priest',1]],
+  [['golem',2],['wolf',6],['sporepod',4]],
+  [['cavalry',3],['necromancer',1],['emberwing',4]],
+  [['toadKing',1],['toad',3],['bat',6]],
+  [['golem',2],['rockcrab',2],['wolf',6]],
+  [['pilgrim',2],['emberwing',4],['priest',2]],
+  [['cavalry',3],['toad',4],['necromancer',1]],
+  [['clockwork',1],['rockcrab',1],['emberwing',3]],
+  [['golem',2],['sporepod',6],['bat',6]],
+  [['breaker',1],['cavalry',4],['toad',4]],
+  [['pilgrim',3],['rockcrab',2],['emberwing',4]],
+  [['golem',2],['necromancer',2],['wolf',6]],
+  [['toadKing',1],['cavalry',3],['emberwing',4]],
+  [['clockwork',1],['golem',2],['emberwing',4]],
+]);
+
+const WAVES_RUINS_DUSK = W([
+  [['militia',10]],
+  [['toad',3],['scout',6]],
+  [['rockcrab',1],['sporepod',4]],
+  [['emberwing',3],['wolf',6]],
+  [['necromancer',1],['cavalry',2]],
+  [['golem',1],['toad',4],['bat',6]],
+  [['rockcrab',2],['emberwing',4],['wolf',5]],
+  [['necromancer',1],['sporepod',5],['shield',3]],
+  [['cavalry',3],['toad',4],['priest',1]],
+  [['golem',2],['emberwing',4],['bat',6]],
+  [['clockwork',1],['rockcrab',1]],
+  [['pilgrim',2],['toad',4],['necromancer',1]],
+  [['cavalry',3],['emberwing',4],['priest',1]],
+  [['golem',2],['rockcrab',2],['wolf',6]],
+  [['necromancer',2],['toad',4],['bat',6]],
+  [['breaker',1],['golem',2],['emberwing',4]],
+  [['toadKing',1],['toad',3],['rockcrab',1]],
+  [['pilgrim',3],['cavalry',3],['sporepod',6]],
+  [['golem',2],['emberwing',4],['priest',2]],
+  [['necromancer',2],['rockcrab',2],['toad',4]],
+  [['splitter',5],['cavalry',3],['bat',6]],
+  [['golem',2],['rockcrab',2],['emberwing',4]],
+  [['bonelord',1],['necromancer',1],['emberwing',4]],
+]);
+
+const WAVES_CANYON_SCORCH = W([
+  [['militia',10]],
+  [['rockcrab',1],['toad',3],['scout',4]],
+  [['cavalry',2],['emberwing',3]],
+  [['golem',1],['sporepod',4]],
+  [['necromancer',1],['toad',4]],
+  [['cavalry',3],['emberwing',4]],
+  [['golem',1],['rockcrab',1],['priest',1]],
+  [['toad',4],['necromancer',1],['bat',6]],
+  [['golem',2],['emberwing',4],['shield',3]],
+  [['clockwork',1],['rockcrab',1],['emberwing',2]],
+  [['cavalry',3],['toad',4],['sporepod',5]],
+  [['golem',2],['necromancer',1],['bat',6]],
+  [['pilgrim',2],['rockcrab',2],['emberwing',4]],
+  [['breaker',1],['golem',2],['cavalry',3]],
+  [['toadKing',1],['toad',3],['emberwing',3]],
+  [['golem',2],['rockcrab',2],['priest',2]],
+  [['pilgrim',3],['cavalry',3],['sporepod',6]],
+  [['necromancer',2],['golem',2],['emberwing',4]],
+  [['splitter',5],['rockcrab',2],['toad',4]],
+  [['golem',2],['cavalry',3],['bat',6]],
+  [['clockwork',1],['rockcrab',2],['emberwing',4]],
+  [['pilgrim',3],['necromancer',2],['golem',2]],
+  [['cavalry',4],['toad',4],['priest',2]],
+  [['bonelord',1],['golem',2],['emberwing',4]],
+]);
+
+const WAVES_MARSH_PLAGUE = W([
+  [['militia',10]],
+  [['sporepod',4],['scout',4]],
+  [['toad',3],['wolf',5]],
+  [['bat',6],['emberwing',3]],
+  [['necromancer',1],['sporepod',4]],
+  [['cavalry',2],['rockcrab',1]],
+  [['golem',1],['emberwing',3],['toad',3]],
+  [['necromancer',1],['splitter',4]],
+  [['rockcrab',2],['sporepod',5],['bat',6]],
+  [['priest',1],['cavalry',3],['toad',4]],
+  [['toadKing',1],['toad',2],['emberwing',3]],
+  [['golem',2],['necromancer',1],['sporepod',5]],
+  [['cavalry',3],['emberwing',4],['wolf',6]],
+  [['breaker',1],['rockcrab',2],['toad',4]],
+  [['golem',2],['necromancer',1],['bat',6]],
+  [['pilgrim',3],['sporepod',6],['emberwing',4]],
+  [['toadKing',1],['cavalry',3],['rockcrab',1]],
+  [['golem',2],['emberwing',4],['priest',2]],
+  [['splitter',5],['toad',4],['necromancer',1]],
+  [['rockcrab',2],['cavalry',3],['bat',6]],
+  [['pilgrim',3],['golem',2],['sporepod',6]],
+  [['clockwork',1],['rockcrab',1],['emberwing',4]],
+  [['necromancer',2],['toad',5],['cavalry',3]],
+  [['golem',2],['emberwing',4],['priest',2]],
+  [['toadKing',1],['toad',3],['emberwing',4]],
+]);
+
+const WAVES_GROVE_ECLIPSE = W([
+  [['militia',10]],
+  [['toad',3],['scout',5]],
+  [['sporepod',4],['bat',6]],
+  [['rockcrab',1],['cavalry',2]],
+  [['necromancer',1],['sporepod',5]],
+  [['golem',1],['emberwing',4],['toad',3]],
+  [['cavalry',3],['toad',4]],
+  [['necromancer',1],['bat',6],['emberwing',4]],
+  [['golem',2],['rockcrab',1],['sporepod',5]],
+  [['toadKing',1],['toad',3],['cavalry',2]],
+  [['golem',2],['necromancer',1],['emberwing',4]],
+  [['pilgrim',2],['cavalry',3],['toad',4]],
+  [['rockcrab',2],['emberwing',4],['bat',6]],
+  [['breaker',1],['golem',2],['necromancer',1]],
+  [['toadKing',1],['rockcrab',2],['emberwing',4]],
+  [['golem',2],['sporepod',6],['priest',2]],
+  [['cavalry',4],['toad',4],['necromancer',1]],
+  [['pilgrim',3],['rockcrab',2],['emberwing',4]],
+  [['golem',2],['cavalry',3],['bat',6]],
+  [['bonelord',1],['necromancer',1],['emberwing',4]],
+  [['toadKing',1],['toad',3],['priest',2]],
+  [['golem',2],['rockcrab',2],['cavalry',3]],
+  [['necromancer',2],['emberwing',5],['sporepod',6]],
+  [['pilgrim',3],['golem',2],['bat',6]],
+  [['bonelord',1],['cavalry',3],['emberwing',4]],
+  [['toadKing',1],['clockwork',1],['toad',3]],
+]);
+
+const WAVES_RUINS_THRONE = W([
+  [['militia',10]],
+  [['rockcrab',1],['toad',3]],
+  [['sporepod',4],['emberwing',3]],
+  [['cavalry',2],['necromancer',1]],
+  [['golem',1],['toad',4],['bat',6]],
+  [['rockcrab',2],['emberwing',4]],
+  [['necromancer',1],['sporepod',5],['wolf',6]],
+  [['golem',2],['cavalry',3],['toad',4]],
+  [['emberwing',4],['bat',6]],
+  [['priest',1],['rockcrab',2],['cavalry',3]],
+  [['golem',2],['necromancer',1],['toad',4]],
+  [['clockwork',1],['rockcrab',1],['emberwing',3]],
+  [['cavalry',3],['sporepod',6],['priest',2]],
+  [['golem',2],['emberwing',4],['necromancer',1]],
+  [['pilgrim',3],['cavalry',3],['toad',4]],
+  [['rockcrab',2],['golem',2],['bat',6]],
+  [['toadKing',1],['toad',3],['emberwing',4]],
+  [['breaker',1],['cavalry',3],['necromancer',1]],
+  [['golem',2],['sporepod',4],['emberwing',3]],
+  [['necromancer',1],['rockcrab',2],['toad',3]],
+  [['pilgrim',3],['cavalry',4],['sporepod',6]],
+  [['toadKing',1],['rockcrab',2],['emberwing',4]],
+  [['golem',2],['necromancer',1],['bat',6]],
+  [['clockwork',1],['cavalry',3],['toad',4]],
+  [['bonelord',1],['necromancer',1],['emberwing',4]],
+  [['pilgrim',3],['golem',2],['cavalry',3]],
+  [['toadKing',1],['rockcrab',2],['emberwing',5]],
+  [['clockwork',1],['bonelord',1],['toadKing',1],['emberwing',5]],
+]);
+
 export const MAP_DEFS = {
   pass: {
     id: 'pass', name: '赤岩隘口', en: 'Rampart Pass',
@@ -1292,8 +1692,39 @@ export const MAP_DEFS = {
       customDecor: true,
     },
   },
+  // ---- T36 新地图：幽影林庭 / 残垣古道 ----
+  grove: {
+    id: 'grove', name: '幽影林庭', en: 'Twilight Grove', theme: 'twilight', seed: 20261221,
+    anchors: GROVE_ANCHORS, swing: GROVE_SWING, cornerR: GROVE_CORNER_R, slots: GROVE_SLOTS,
+    scene: {
+      fields: { wheat: null, veg: null, pasture: null },
+      stream: [],
+      pond: { x: 8.5, y: 3.35, rx: 1.25, ry: 0.55 },
+      bridge: null, spring: null,
+      mounds: [],
+      spawnRect: { x0: 0.45, x1: 2.55, y0: 0.55, y1: 3.35 },
+      baseRect: { x0: 20.55, x1: 22.8, y0: 4.0, y1: 6.2 },
+      heroStart: { x: 16.5, y: 8.0 },
+      customDecor: true,
+    },
+  },
+  ruins: {
+    id: 'ruins', name: '残垣古道', en: 'Ruined Causeway', theme: 'ruins', seed: 20261222,
+    anchors: RUINS_ANCHORS, swing: RUINS_SWING, cornerR: RUINS_CORNER_R, slots: RUINS_SLOTS,
+    scene: {
+      fields: { wheat: null, veg: null, pasture: null },
+      stream: [],
+      pond: { x: 16.0, y: 5.5, rx: 1.15, ry: 0.5 },
+      bridge: null, spring: null,
+      mounds: [],
+      spawnRect: { x0: 0.45, x1: 2.55, y0: 0.55, y1: 3.35 },
+      baseRect: { x0: 27.8, x1: 30.0, y0: 1.5, y1: 3.75 },
+      heroStart: { x: 16.0, y: 7.4 },
+      customDecor: true,
+    },
+  },
 };
-export const MAP_BASE_ORDER = ['pass', 'meadow', 'canyon', 'frost', 'marsh', 'dunes'];
+export const MAP_BASE_ORDER = ['pass', 'meadow', 'canyon', 'frost', 'marsh', 'dunes', 'grove', 'ruins'];
 
 // ---- 关卡（战役）定义：顺序即解锁顺序 ----
 // balance: { hpScalePerWave 每波成长, lateFrom/lateExtra 后期额外成长, hpMult 全局生命倍率, speedMult 移速倍率, bossMult Boss 生命倍率 }
@@ -1426,6 +1857,86 @@ export const LEVELS = [
     startGold: 275, startLives: 20,
     balance: { hpScalePerWave: 0.121, lateFrom: 12, lateExtra: 0.30, hpMult: 1.34, speedMult: 1.05, bossMult: 1.50 },
     waves: WAVES_FROST_POLAR,
+  },
+  {
+    id: 'grove', mapId: 'grove', name: '幽影林庭', en: 'Twilight Grove', difficulty: 17, unlock: 'frost_polar',
+    desc: '幽影林庭 · 毒蟾/孢囊/焰翼来袭，蟾王拦路',
+    descEn: 'Twilight Grove — toads, spore pods and emberwings; the Toad King bars the way.',
+    startGold: 285, startLives: 20,
+    balance: { hpScalePerWave: 0.12, lateFrom: 12, lateExtra: 0.27, hpMult: 1.24, speedMult: 1.04, bossMult: 1.4 },
+    waves: WAVES_GROVE,
+  },
+  {
+    id: 'ruins', mapId: 'ruins', name: '残垣古道', en: 'Ruined Causeway', difficulty: 18, unlock: 'grove',
+    desc: '残垣古道 · 岩蟹/死灵术士围城，发条巨像压阵',
+    descEn: 'Ruined Causeway — rock crabs and necromancers, the Clockwork Colossus.',
+    startGold: 335, startLives: 20,
+    balance: { hpScalePerWave: 0.121, lateFrom: 12, lateExtra: 0.25, hpMult: 1.18, speedMult: 1.04, bossMult: 1.38 },
+    waves: WAVES_RUINS,
+  },
+  {
+    id: 'dunes_ember', mapId: 'dunes', name: '黄沙古道 · 赤沙', en: 'Golden Dunes: Red Sands', difficulty: 19, unlock: 'ruins',
+    desc: '赤沙 · 毒蟾岩蟹混编，骨龙破沙而出',
+    descEn: 'Red Sands — toads and rock crabs in the heat; the Bone Dragon rises.',
+    startGold: 300, startLives: 20,
+    balance: { hpScalePerWave: 0.122, lateFrom: 12, lateExtra: 0.28, hpMult: 1.3, speedMult: 1.05, bossMult: 1.44 },
+    waves: WAVES_DUNES_EMBER,
+  },
+  {
+    id: 'grove_rot', mapId: 'grove', name: '幽影林庭 · 腐潮', en: 'Twilight Grove: Rot Tide', difficulty: 20, unlock: 'dunes_ember',
+    desc: '腐潮 · 死灵术士成阵，蟾王与骨龙轮番压境',
+    descEn: 'Rot Tide — necromancer ranks, Toad King and Bone Dragon in turn.',
+    startGold: 332, startLives: 20,
+    balance: { hpScalePerWave: 0.118, lateFrom: 12, lateExtra: 0.25, hpMult: 1.24, speedMult: 1.06, bossMult: 1.4  },
+    waves: WAVES_GROVE_ROT,
+  },
+  {
+    id: 'frost_howl', mapId: 'frost', name: '雪岭关隘 · 霜嚎', en: 'Frost Ridge: Howl', difficulty: 21, unlock: 'grove_rot',
+    desc: '霜嚎 · 焰翼袭岭，岩蟹封道，发条巨像登场',
+    descEn: 'Frost Howl — emberwings raid the ridge; rock crabs and the Colossus.',
+    startGold: 345, startLives: 20,
+    balance: { hpScalePerWave: 0.122, lateFrom: 12, lateExtra: 0.26, hpMult: 1.28, speedMult: 1.06, bossMult: 1.42  },
+    waves: WAVES_FROST_HOWL,
+  },
+  {
+    id: 'ruins_dusk', mapId: 'ruins', name: '残垣古道 · 黄昏', en: 'Ruined Causeway: Dusk', difficulty: 22, unlock: 'frost_howl',
+    desc: '黄昏 · 蟾王与骨龙先后降临，死灵术士随行',
+    descEn: 'Ruins at Dusk — Toad King then Bone Dragon, with necromancers.',
+    startGold: 390, startLives: 20,
+    balance: { hpScalePerWave: 0.122, lateFrom: 12, lateExtra: 0.25, hpMult: 1.2, speedMult: 1.06, bossMult: 1.42  },
+    waves: WAVES_RUINS_DUSK,
+  },
+  {
+    id: 'canyon_scorch', mapId: 'canyon', name: '灰烬峡谷 · 熔心', en: 'Ember Canyon: Molten Heart', difficulty: 23, unlock: 'ruins_dusk',
+    desc: '熔心 · 巨像与骨龙双王齐至，重甲层层压境',
+    descEn: 'Molten Heart — Colossus and Bone Dragon, armored ranks.',
+    startGold: 335, startLives: 20,
+    balance: { hpScalePerWave: 0.126, lateFrom: 12, lateExtra: 0.31, hpMult: 1.44, speedMult: 1.06, bossMult: 1.52 },
+    waves: WAVES_CANYON_SCORCH,
+  },
+  {
+    id: 'marsh_plague', mapId: 'marsh', name: '红沼泽 · 疫沼', en: 'Crimson Marsh: Plague', difficulty: 24, unlock: 'canyon_scorch',
+    desc: '疫沼 · 蟾王与发条巨像同波压上，孢囊无穷',
+    descEn: 'Plague Marsh — Toad King and Colossus together, endless spore pods.',
+    startGold: 390, startLives: 20,
+    balance: { hpScalePerWave: 0.125, lateFrom: 12, lateExtra: 0.25, hpMult: 1.22, speedMult: 1.06, bossMult: 1.36  },
+    waves: WAVES_MARSH_PLAGUE,
+  },
+  {
+    id: 'grove_eclipse', mapId: 'grove', name: '幽影林庭 · 月蚀', en: 'Twilight Grove: Lunar Eclipse', difficulty: 25, unlock: 'marsh_plague',
+    desc: '月蚀 · 三王轮袭，毒雾与死灵遮月',
+    descEn: 'Lunar Eclipse — all three kings in waves, poison and necromancy cover the moon.',
+    startGold: 372, startLives: 20,
+    balance: { hpScalePerWave: 0.125, lateFrom: 12, lateExtra: 0.26, hpMult: 1.36, speedMult: 1.06, bossMult: 1.44  },
+    waves: WAVES_GROVE_ECLIPSE,
+  },
+  {
+    id: 'ruins_throne', mapId: 'ruins', name: '残垣古道 · 王座', en: 'Ruined Causeway: The Throne', difficulty: 26, unlock: 'grove_eclipse',
+    desc: '王座 · 终局 28 波，三王同堂，守到最后一刻',
+    descEn: 'The Throne — final 28-wave siege, all three kings together.',
+    startGold: 450, startLives: 20,
+    balance: { hpScalePerWave: 0.118, lateFrom: 12, lateExtra: 0.15, hpMult: 1.06, speedMult: 1.06, bossMult: 1.30  },
+    waves: WAVES_RUINS_THRONE,
   },
 ];
 

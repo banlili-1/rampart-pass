@@ -18,10 +18,10 @@
 //   ⑤ 土路加深色墨线外轮廓；山脊顶缘受光；新增大尺度云影（静态烘焙）；
 //   ⑥ 16 个关卡小场景全部按规范补亮面/暗面/墨线/金点缀（旗帜/门把/徽记）。
 
-const WORLD_W = 6400;
+const WORLD_W = 10000;
 const WORLD_H = 1080;
 const NODE_R = 46;          // 节点命中半径（世界像素）；小场景略大于此
-const SEG_LEN = 6;          // 6 个主题段（前 4 段各 3 关 + 边荒远征 3 关 + 极夜加冕 1 关），用于名称配色与段界碑
+const SEG_LEN = 9;          // 6 个主题段（前 4 段各 3 关 + 边荒远征 3 关 + 极夜加冕 1 关），用于名称配色与段界碑
 const TAU = Math.PI * 2;
 
 // 16 个关卡的地理坐标（旅程自西向东、上下错落，x 严格递增 → 路径不交叉不回头）
@@ -41,7 +41,18 @@ const NODE_POS = [
   { x: 5340, y: 720, scene: 'snowGate' },   // 13 雪岭关隘（边荒远征起点）
   { x: 5580, y: 400, scene: 'marshTrek' },  // 14 红沼泽
   { x: 5820, y: 740, scene: 'duneRuins' },  // 15 黄沙古道
-  { x: 6060, y: 280, scene: 'polarKeep' },  // 16 雪岭关隘 · 极夜（终点）
+  { x: 6060, y: 280, scene: 'polarKeep' },  // 16 雪岭关隘 · 极夜
+  // ---- T36 新增 10 关（幽影林庭 / 残垣古道 主题旅程）----
+  { x: 6340, y: 740, scene: 'grove' },       // 17 幽影林庭
+  { x: 6610, y: 390, scene: 'ruinsGate' },   // 18 残垣古道
+  { x: 6880, y: 760, scene: 'duneRuins' },   // 19 黄沙古道 · 赤沙
+  { x: 7150, y: 380, scene: 'grove' },       // 20 幽影林庭 · 腐潮
+  { x: 7420, y: 760, scene: 'snowGate' },    // 21 雪岭关隘 · 霜嚎
+  { x: 7690, y: 370, scene: 'ruinsGate' },   // 22 残垣古道 · 黄昏
+  { x: 7960, y: 750, scene: 'furnace' },     // 23 灰烬峡谷 · 熔心
+  { x: 8230, y: 400, scene: 'marshTrek' },   // 24 红沼泽 · 疫沼
+  { x: 8500, y: 760, scene: 'grove' },       // 25 幽影林庭 · 月蚀
+  { x: 8790, y: 420, scene: 'ruinsGate' },   // 26 残垣古道 · 王座（终局）
 ];
 
 // 地理区段（决定地形基底/山脊/装饰调色；相邻区段色彩衔接、无硬切）
@@ -64,7 +75,19 @@ const REGIONS = [
   // 沙海（15 黄沙古道：金黄沙丘 + 遗迹）
   { x0: 5700, x1: 5940, ground: '#d8b870', patch: '#c4a45c', patch2: '#e4ca8a', sky: '#f0dca8', ridgeFar: '#a08040', ridgeNear: '#b8904c', tuft: '#8aa060', density: 10, kinds: ['cactus', 'pillar', 'bones', 'cairn'] },
   // 极夜加冕（16 极夜雪原：冷蓝长夜 + 极光；色带延至版图东缘 6400 保证覆盖）
-  { x0: 5940, x1: 6400, ground: '#3a4668', patch: '#303c5c', patch2: '#44507a', sky: '#242c48', ridgeFar: '#1a2238', ridgeNear: '#28324e', tuft: '#4a6a8a', density: 14, kinds: ['tree3', 'snowrock', 'rock2', 'cairn'] },
+  { x0: 5940, x1: 6260, ground: '#3a4668', patch: '#303c5c', patch2: '#44507a', sky: '#242c48', ridgeFar: '#1a2238', ridgeNear: '#28324e', tuft: '#4a6a8a', density: 14, kinds: ['tree3', 'snowrock', 'rock2', 'cairn'] },
+  // 幽影林庭（17/20/25：深青暮林 + 荧光菌）
+  { x0: 6260, x1: 6800, ground: '#35584e', patch: '#2c4c44', patch2: '#40665a', sky: '#2a4650', ridgeFar: '#1c3438', ridgeNear: '#274549', tuft: '#4f8a7a', density: 22, kinds: ['tree3', 'bush3', 'mushroomGlow', 'rock2'] },
+  // 残垣古道（18/22：苔灰石原 + 石柱残柱）
+  { x0: 6800, x1: 7160, ground: '#8e8f7a', patch: '#7e806c', patch2: '#9e9f8a', sky: '#98967e', ridgeFar: '#5e5e4e', ridgeNear: '#74745f', tuft: '#8a8f66', density: 16, kinds: ['pillar', 'cairn', 'bones', 'rock2'] },
+  // 赤沙古道（19：赤金荒漠）
+  { x0: 7160, x1: 7600, ground: '#c8a468', patch: '#b08c54', patch2: '#d8b87c', sky: '#dcb884', ridgeFar: '#8a6a3c', ridgeNear: '#a6804a', tuft: '#b09a58', density: 12, kinds: ['cactus', 'pillar', 'bones', 'cairn'] },
+  // 霜嚎 / 黄昏 / 熔心过渡带（21-23）
+  { x0: 7600, x1: 8220, ground: '#6a6e78', patch: '#5c606a', patch2: '#7a7e88', sky: '#5e6470', ridgeFar: '#3c404a', ridgeNear: '#4c505a', tuft: '#6a8090', density: 16, kinds: ['tree3', 'snowrock', 'spire', 'rock2'] },
+  // 疫沼 / 幽影月蚀（24-25）
+  { x0: 8220, x1: 8660, ground: '#5a4a5e', patch: '#4c3e50', patch2: '#68566c', sky: '#4a4258', ridgeFar: '#322a40', ridgeNear: '#423852', tuft: '#6a8a70', density: 18, kinds: ['mangrove', 'reed', 'mushroomGlow', 'bones'] },
+  // 王座终章（26：残垣王城）
+  { x0: 8660, x1: 10000, ground: '#7a7468', patch: '#6a645a', patch2: '#8a8476', sky: '#80786a', ridgeFar: '#4e4a42', ridgeNear: '#625d52', tuft: '#8a8a70', density: 14, kinds: ['pillar', 'bones', 'banner', 'rock2'] },
 ];
 
 // 雨泽湖（湖畔磨坊 n5 坐落于北岸）
@@ -78,6 +101,9 @@ const SEGMENT_THEMES = [
   { name: '破晓终章', en: 'Daybreak Finale', label: '#fff2d0' },
   { name: '边荒远征', en: 'Frontier Expedition', label: '#d8f0ff' },
   { name: '极夜加冕', en: 'Long Night Coronation', label: '#c8d4ff' },
+  { name: '幽影林庭', en: 'Twilight Grove', label: '#c8ffe8' },
+  { name: '残垣荒境', en: 'Ruined Wilds', label: '#f0e2c0' },
+  { name: '王座终章', en: 'The Throne', label: '#ffe0c8' },
 ];
 
 // 树木调色板（对齐 renderer.js _drawTree 的双层树冠 + 高光质感）
@@ -587,6 +613,9 @@ export class WorldMap {
       { x: (NODE_POS[8].x + NODE_POS[9].x) / 2, label: 'Ⅲ' },
       { x: (NODE_POS[11].x + NODE_POS[12].x) / 2, label: 'Ⅳ' },
       { x: (NODE_POS[14].x + NODE_POS[15].x) / 2, label: 'Ⅴ' },
+      { x: (NODE_POS[17].x + NODE_POS[18].x) / 2, label: 'Ⅵ' },
+      { x: (NODE_POS[20].x + NODE_POS[21].x) / 2, label: 'Ⅶ' },
+      { x: (NODE_POS[23].x + NODE_POS[24].x) / 2, label: 'Ⅷ' },
     ];
     for (const m of marks) {
       let best = this._road[0];
@@ -1449,9 +1478,71 @@ export class WorldMap {
         marshTrek: () => this._sceneMarshTrek(g, nd.x, nd.y),
         duneRuins: () => this._sceneDuneRuins(g, nd.x, nd.y),
         polarKeep: () => this._scenePolarKeep(g, nd.x, nd.y),
+        grove: () => this._sceneGrove(g, nd.x, nd.y),
+        ruinsGate: () => this._sceneRuinsGate(g, nd.x, nd.y),
       }[nd.scene];
       if (fn) fn();
     }
+  }
+
+  // T36 幽影林庭节点场景：盘根古树 + 垂挂萤灯 + 发光菌
+  _sceneGrove(g, x, y) {
+    g.fillStyle = 'rgba(24,54,48,0.35)';
+    g.beginPath(); g.ellipse(x + 2, y + 14, 70, 20, 0, 0, TAU); g.fill();
+    // 古树干
+    g.fillStyle = '#5a4632'; g.strokeStyle = SB.INK; g.lineWidth = 2.2; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(x - 12, y + 12); g.quadraticCurveTo(x - 6, y - 18, x - 2, y - 40); g.lineTo(x + 12, y - 40); g.quadraticCurveTo(x + 8, y - 14, x + 16, y + 12); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = lit('#5a4632', 0.24);
+    g.beginPath(); g.moveTo(x - 12, y + 12); g.quadraticCurveTo(x - 6, y - 18, x - 2, y - 40); g.lineTo(x + 2, y - 40); g.quadraticCurveTo(x - 2, y - 12, x + 2, y + 12); g.closePath(); g.fill();
+    // 树冠三层团（深青绿）
+    for (const c of [[-26, -54, 30, 20, '#2f6a54'], [26, -58, 32, 21, '#275c4a'], [0, -76, 38, 24, '#357a60']]) {
+      g.fillStyle = c[4]; g.strokeStyle = SB.INK; g.lineWidth = 2;
+      g.beginPath(); g.ellipse(x + c[0], y + c[1], c[2], c[3], 0, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(190,255,220,0.16)';
+      g.beginPath(); g.ellipse(x + c[0] - 8, y + c[1] - 6, c[2] * 0.5, c[3] * 0.42, 0, 0, TAU); g.fill();
+    }
+    // 垂挂萤灯 3
+    for (const lx of [-22, 4, 28]) {
+      g.strokeStyle = '#2a1c12'; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(x + lx * 0.5, y - 52); g.lineTo(x + lx, y - 30 + (lx < 0 ? 4 : 0)); g.stroke();
+      g.fillStyle = 'rgba(200,255,150,0.28)';
+      g.beginPath(); g.arc(x + lx, y - 26 + (lx < 0 ? 4 : 0), 8, 0, TAU); g.fill();
+      g.fillStyle = '#d8ff8a'; g.beginPath(); g.arc(x + lx, y - 26 + (lx < 0 ? 4 : 0), 3.4, 0, TAU); g.fill();
+      g.strokeStyle = SB.INK; g.lineWidth = 1.2; g.stroke();
+    }
+    // 发光菌 2
+    for (const m of [[-40, 6], [42, 2]]) {
+      g.fillStyle = '#e2e8d0'; g.strokeStyle = SB.INK; g.lineWidth = 1.4;
+      g.fillRect(x + m[0] - 1.6, y + m[1], 3.2, 8); g.strokeRect(x + m[0] - 1.6, y + m[1], 3.2, 8);
+      g.fillStyle = '#9bff6a'; g.beginPath(); g.ellipse(x + m[0], y + m[1], 7.5, 4.2, 0, 0, TAU); g.fill(); g.stroke();
+    }
+  }
+
+  // T36 残垣古道节点场景：断拱石门 + 石柱残垣 + 苔痕火盆
+  _sceneRuinsGate(g, x, y) {
+    g.fillStyle = 'rgba(40,40,30,0.3)';
+    g.beginPath(); g.ellipse(x + 2, y + 14, 72, 20, 0, 0, TAU); g.fill();
+    const stone = '#a8a48e', stoneD = '#7a7664';
+    // 左右断柱
+    for (const sgn of [-1, 1]) {
+      g.fillStyle = sgn < 0 ? lit(stone, 0.16) : stone; g.strokeStyle = SB.INK; g.lineWidth = 2.2;
+      g.fillRect(x + sgn * 34 - 10, y - 46, 20, 58); g.strokeRect(x + sgn * 34 - 10, y - 46, 20, 58);
+      g.fillStyle = stoneD; g.fillRect(x + sgn * 34 - 12, y + 6, 24, 10); g.strokeRect(x + sgn * 34 - 12, y + 6, 24, 10);
+      // 柱头
+      g.fillStyle = stone; g.fillRect(x + sgn * 34 - 14, y - 52, 28, 8); g.strokeRect(x + sgn * 34 - 14, y - 52, 28, 8);
+    }
+    // 断拱（仅剩左半弧 + 缺口）
+    g.strokeStyle = SB.INK; g.lineWidth = 14; g.beginPath(); g.arc(x - 4, y - 46, 38, Math.PI * 1.02, Math.PI * 1.58); g.stroke();
+    g.strokeStyle = stone; g.lineWidth = 9.6; g.beginPath(); g.arc(x - 4, y - 46, 38, Math.PI * 1.02, Math.PI * 1.58); g.stroke();
+    // 门内暗影
+    g.fillStyle = 'rgba(24,22,18,0.55)'; g.beginPath(); g.ellipse(x, y - 4, 22, 26, 0, 0, TAU); g.fill();
+    // 火盆（金点缀）
+    g.fillStyle = '#4a4034'; g.strokeStyle = SB.INK; g.lineWidth = 1.8;
+    g.beginPath(); g.moveTo(x + 6, y - 8); g.lineTo(x + 20, y - 8); g.lineTo(x + 16, y + 2); g.lineTo(x + 10, y + 2); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = SB.GOLD; g.beginPath(); g.moveTo(x + 8, y - 8); g.quadraticCurveTo(x + 13, y - 26, x + 18, y - 8); g.closePath(); g.fill();
+    // 苔痕
+    g.fillStyle = 'rgba(120,170,90,0.55)';
+    for (const m of [[-38, 0, 7, 4], [30, 6, 9, 4], [-12, 8, 8, 4]]) { g.beginPath(); g.ellipse(x + m[0], y + m[1], m[2], m[3], 0, 0, TAU); g.fill(); }
   }
 
   // 起点村庄：几间小屋 + 炊烟 + 木栅

@@ -505,7 +505,7 @@ export class UI {
       this.view.selectedType = null;
       this.syncTowerBar();
       this.refreshPreview();
-    } else if (/^Digit[1-7]$/.test(e.code)) {
+    } else if (/^Digit[1-9]$/.test(e.code)) {
       if (playing && !this._modalKind) this.toggleSelectType(TOWER_ORDER[Number(e.code.slice(5)) - 1]);
     } else if (e.code === 'KeyQ' || e.code === 'KeyW' || e.code === 'KeyE') {
       if (playing && !this._modalKind) {
@@ -988,6 +988,21 @@ export class UI {
       if (st.targets > 1) s += L === 'en' ? ` · targets ${st.targets}` : ` · 目标 ${st.targets}`;
       return s;
     }
+    if (tw.type === 'venom') {
+      let s = L === 'en'
+        ? `Damage ${st.damage} (magic) · splash ${fmt(st.splash)} · cloud ${st.cloudDps}/s for ${fmt(st.cloudDuration)}s · interval ${fmt(st.cooldown)}s · range ${fmt(st.range)}`
+        : `伤害 ${st.damage}（魔法） · 溅射 ${fmt(st.splash)} 格 · 毒云 ${st.cloudDps}/s 持续 ${fmt(st.cloudDuration)}s（半径 ${fmt(st.cloudRadius)}） · 间隔 ${fmt(st.cooldown)}s · 射程 ${fmt(st.range)} 格`;
+      if (st.armorBonus) s += L === 'en' ? ` · armored +${Math.round(st.armorBonus * 100)}%` : ` · 对护甲 +${Math.round(st.armorBonus * 100)}%`;
+      return s;
+    }
+    if (tw.type === 'ballista') {
+      let s = L === 'en'
+        ? `Damage ${st.damage} (physical) · armor pierce ${Math.round((st.armorPierce || 0) * 100)}% · interval ${fmt(st.cooldown)}s · range ${fmt(st.range)}`
+        : `伤害 ${st.damage}（物理） · 穿甲 ${Math.round((st.armorPierce || 0) * 100)}% · 间隔 ${fmt(st.cooldown)}s · 射程 ${fmt(st.range)} 格`;
+      if (st.splash) s += L === 'en' ? ` · splash ${fmt(st.splash)}` : ` · 溅射 ${fmt(st.splash)} 格`;
+      if (st.bossBonus) s += L === 'en' ? ` · vs bosses +${Math.round(st.bossBonus * 100)}%` : ` · 对 Boss +${Math.round(st.bossBonus * 100)}%`;
+      return s;
+    }
     let s = L === 'en'
       ? `Damage ${st.damage} (magic) · interval ${fmt(st.cooldown)}s · range ${fmt(st.range)}`
       : `伤害 ${st.damage}（魔法） · 间隔 ${fmt(st.cooldown)}s · 射程 ${fmt(st.range)} 格`;
@@ -1023,6 +1038,16 @@ export class UI {
       return L === 'en'
         ? `Damage ${st.damage} · chains ${st.chains} · range ${fmt(st.range)}`
         : `伤害 ${st.damage} · 连锁 ${st.chains} 目标 · 射程 ${fmt(st.range)} 格`;
+    }
+    if (type === 'venom') {
+      return L === 'en'
+        ? `Damage ${st.damage} · cloud ${st.cloudDps}/s ${fmt(st.cloudDuration)}s · range ${fmt(st.range)}`
+        : `伤害 ${st.damage} · 毒云 ${st.cloudDps}/s×${fmt(st.cloudDuration)}s · 射程 ${fmt(st.range)} 格`;
+    }
+    if (type === 'ballista') {
+      return L === 'en'
+        ? `Damage ${st.damage} · pierce ${Math.round((st.armorPierce || 0) * 100)}% · range ${fmt(st.range)}`
+        : `伤害 ${st.damage} · 穿甲 ${Math.round((st.armorPierce || 0) * 100)}% · 射程 ${fmt(st.range)} 格`;
     }
     return L === 'en'
       ? `Damage ${st.damage} · interval ${fmt(st.cooldown)}s · range ${fmt(st.range)}`
