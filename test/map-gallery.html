@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>隘口守卫 · 地图画廊（开发验收用）</title>
+<style>
+  html,body{margin:0;background:#15110d;color:#e8ddc8;font-family:"Microsoft YaHei",sans-serif}
+  h3{margin:8px 12px 4px;font-size:13px;color:#ffdf9a}
+  canvas{display:block;margin:0 12px 12px;width:1400px;height:525px;border:2px solid #3a3128;border-radius:6px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="module">
+import { MAPS, useMap } from '../js/config.js';
+import { syncMap } from '../js/engine.js';
+import { Renderer } from '../js/renderer.js';
+
+const q = new URLSearchParams(location.search);
+const only = q.get('map');
+const ids = only ? [only] : ['pass', 'meadow', 'canyon', 'frost', 'marsh', 'dunes'];
+const root = document.getElementById('root');
+window.addEventListener('error', ev => { document.title = 'ERR: ' + (ev.message || ev.error); });
+
+for (const id of ids) {
+  const lvId = Object.keys(MAPS).find(k => MAPS[k].mapId === id) || id;
+  const lv = MAPS[lvId];
+  useMap(lvId);
+  syncMap();
+  const h = document.createElement('h3');
+  h.textContent = id + ' · ' + lv.mapName + ' · ' + lv.slots.length + ' 塔位 · 路径长 ' + lv.anchors.length + ' 锚点';
+  root.appendChild(h);
+  const cv = document.createElement('canvas');
+  cv.width = 2048; cv.height = 768;
+  root.appendChild(cv);
+  try {
+    const r = new Renderer(document.createElement('canvas'));
+    r.setMap(lv);
+    const ctx = cv.getContext('2d');
+    r.drawStatic(ctx);
+    for (const s of lv.slots) r.drawEmptySlot(ctx, s, null);
+  } catch (e) {
+    document.title = 'ERR ' + id + ': ' + e.message;
+    console.error(e);
+  }
+}
+if (!document.title.startsWith('ERR')) document.title = 'OK map gallery';
+</script>
+</body>
+</html>

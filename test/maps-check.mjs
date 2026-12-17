@@ -7,7 +7,7 @@ const fail = (msg) => { bad++; console.log('  ✗ ' + msg); };
 
 for (const id of MAP_ORDER) {
   const m = MAPS[id];
-  const pts = buildRoadPoints(m.anchors, m.swing);
+  const pts = buildRoadPoints(m.anchors, m.swing, m.cornerR);
   const path = buildPath(pts);
   const sc = m.scene;
   console.log(`[map] ${id}: 锚点${m.anchors.length} 路径长${path.length.toFixed(2)} 塔位${m.slots.length} 波次${m.waves.length}`);

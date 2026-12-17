@@ -26,13 +26,13 @@ const ROAD_SWING = [
   { A: 0.12, bias: -0.03, k1: 3, p1: 1.1, k2: 6.0, p2: 3.3 }, // P4→P5 →
 ];
 
-// 纯函数：锚点 → 弯曲乡间小路采样点（无 DOM / 无 Math.random，Node 可跑）
-// 1) 中间拐角做半径 R=0.5 格圆角（二次贝塞尔取 5 点）；
-// 2) 直段按双正弦 + bias 沿左法线摆动，端点 W(s)=0 保证首尾精确落在锚点；
-// 3) 采样步长 Δs=0.2 格，首点=P0、末点=最后锚点。
-export function buildRoadPoints(anchors, swing) {
+// 纯函数：锚点 → 道路采样点（无 DOM / 无 Math.random，Node 可跑）
+// T35：拐角改为「真圆弧」——按 cornerR 在锚点处生成与前后路段相切的圆弧（切距 d=R·tan(θ/2)，
+//      段长不足时按比例钳制半径）；默认 R=0.5 兼容旧地图。直段仍可按 swing 做微幅正弦摆动。
+// 采样步长 Δs=0.2 格，首点=P0、末点=最后锚点。
+export function buildRoadPoints(anchors, swing, cornerR) {
   const SW = swing || ROAD_SWING;
-  const R = 0.5;
+  const R = cornerR > 0 ? cornerR : 0.5;
   const STEP = 0.2;
   const TAU = Math.PI * 2;
   const smooth = (x) => {
@@ -48,47 +48,73 @@ export function buildRoadPoints(anchors, swing) {
     out.push({ x, y });
   };
   const n = anchors.length;
+  const segL = [], segU = [];
+  for (let i = 0; i < n - 1; i++) {
+    const dx = anchors[i + 1].x - anchors[i].x;
+    const dy = anchors[i + 1].y - anchors[i].y;
+    const L = Math.hypot(dx, dy) || 1e-9;
+    segL.push(L);
+    segU.push({ x: dx / L, y: dy / L });
+  }
+  // 每个内锚点的圆弧切割参数（转角 θ、转向 sign、切距 d）
+  const corner = new Array(n).fill(null);
+  const dCut = new Array(n).fill(0);
+  for (let i = 1; i < n - 1; i++) {
+    const u = segU[i - 1], v = segU[i];
+    const dot = Math.max(-1, Math.min(1, u.x * v.x + u.y * v.y));
+    const theta = Math.acos(dot);
+    if (theta < 1e-4 || theta > Math.PI - 1e-3) continue;
+    const cross = u.x * v.y - u.y * v.x;
+    corner[i] = { theta, sign: cross > 0 ? 1 : -1, half: theta / 2 };
+    dCut[i] = R * Math.tan(theta / 2);
+  }
+  // 段长不足时按比例钳制两侧切距，保证相邻圆弧不相交并留出直段
+  for (let i = 0; i < n - 1; i++) {
+    const need = dCut[i] + dCut[i + 1];
+    const limit = segL[i] * 0.9;
+    if (need > limit && need > 1e-9) {
+      const k = limit / need;
+      dCut[i] *= k;
+      dCut[i + 1] *= k;
+    }
+  }
   push(anchors[0].x, anchors[0].y);
   for (let i = 0; i < n - 1; i++) {
     const a = anchors[i];
-    const b = anchors[i + 1];
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const L = Math.hypot(dx, dy);
-    const ux = dx / L;
-    const uy = dy / L;
-    const nx = -uy; // 左法线
-    const ny = ux;
-    const s0 = i >= 1 ? R : 0;        // 起点圆角裁切
-    const s1 = i <= n - 3 ? L - R : L; // 终点圆角裁切
+    const u = segU[i];
+    const L = segL[i];
+    const nx = -u.y, ny = u.x; // 左法线
+    const s0 = dCut[i], s1 = L - dCut[i + 1];
     const Lt = s1 - s0;
     const sw = SW[i] || { A: 0, bias: 0, k1: 1, p1: 0, k2: 1, p2: 0 };
-    const steps = Math.max(1, Math.ceil(Lt / STEP));
-    for (let k = 0; k <= steps; k++) {
-      const ss = Math.min(Lt, k * STEP);
-      const u = Lt > 0 ? ss / Lt : 0;
-      const W = smooth(ss / 0.6) * smooth((Lt - ss) / 0.6);
-      const wave = 0.62 * Math.sin(TAU * sw.k1 * u + sw.p1) + 0.38 * Math.sin(TAU * sw.k2 * u + sw.p2);
-      const d = W * (sw.A * wave + sw.bias);
-      const s = s0 + ss;
-      push(a.x + ux * s + nx * d, a.y + uy * s + ny * d);
+    if (Lt > 1e-4) {
+      const steps = Math.max(1, Math.ceil(Lt / STEP));
+      const wl = Math.min(0.6, Lt * 0.5);
+      for (let k = 0; k <= steps; k++) {
+        const ss = Math.min(Lt, (k * Lt) / steps);
+        const uu = Lt > 0 ? ss / Lt : 0;
+        const W = smooth(ss / wl) * smooth((Lt - ss) / wl);
+        const wave = 0.62 * Math.sin(TAU * sw.k1 * uu + sw.p1) + 0.38 * Math.sin(TAU * sw.k2 * uu + sw.p2);
+        const d = W * ((sw.A || 0) * wave + (sw.bias || 0));
+        const s = s0 + ss;
+        push(a.x + u.x * s + nx * d, a.y + u.y * s + ny * d);
+      }
     }
-    // 拐角圆角：Q0(裁切点) → 控制点=锚点 → Q2(下一段裁切点)，二次贝塞尔取 8 点
-    // （v0.11：4 点时近直线拐角弦长可达 0.25 超 road-check 0.23 上限，加密到 8 点）
-    if (i <= n - 3) {
-      const c = anchors[i + 1];
-      const next = anchors[i + 2];
-      const l2 = Math.hypot(next.x - c.x, next.y - c.y);
-      const vx = (next.x - c.x) / l2;
-      const vy = (next.y - c.y) / l2;
-      const q0x = c.x - ux * R, q0y = c.y - uy * R;
-      const q2x = c.x + vx * R, q2y = c.y + vy * R;
-      for (let j = 1; j <= 8; j++) {
-        const t = j / 8;
-        const it = 1 - t;
-        const x = it * it * q0x + 2 * it * t * c.x + t * t * q2x;
-        const y = it * it * q0y + 2 * it * t * c.y + t * t * q2y;
-        push(x, y);
+    // 圆弧拐角：q0(入切点) → 圆弧 → q2(出切点)
+    const c = corner[i + 1];
+    if (c && dCut[i + 1] > 1e-4) {
+      const b = anchors[i + 1];
+      const d = dCut[i + 1];
+      const q0x = b.x - u.x * d, q0y = b.y - u.y * d;
+      const r = d / Math.tan(c.half);
+      const cx = q0x - u.y * c.sign * r;
+      const cy = q0y + u.x * c.sign * r;
+      const a0 = Math.atan2(q0y - cy, q0x - cx);
+      const sweep = c.theta * c.sign;
+      const m = Math.max(2, Math.ceil((c.theta * r) / STEP));
+      for (let k = 1; k <= m; k++) {
+        const ang = a0 + (sweep * k) / m;
+        push(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r);
       }
     }
   }
@@ -97,6 +123,13 @@ export function buildRoadPoints(anchors, swing) {
   if (out.length) { out[0].x = anchors[0].x; out[0].y = anchors[0].y; }
   if (out.length) { out[out.length - 1].x = last.x; out[out.length - 1].y = last.y; }
   return out;
+}
+
+// T33：按锚点数自动生成等幅摆动参数（p1/p2 相位错开），新路径设计统一用它
+function mkSwing(n, A) {
+  const sw = [];
+  for (let i = 0; i < n - 1; i++) sw.push({ A, bias: 0, k1: 1, p1: 0.6 + i * 0.7, k2: 3, p2: 2.0 + i * 0.5 });
+  return sw;
 }
 
 // ================= 经济 / 节奏常量 =================
@@ -600,98 +633,44 @@ const WAVES_PASS = [
 // v0.11 自然化重构（T10b）：抛弃横排折返模板，锚点沿连续曲线分布——
 // 三条横贯段由两条圆弧发夹（R≈2.4/3.1）衔接，段内 y 渐变 ±0.6-1.0，相邻锚点转角 ≤62°，
 // 无任何直角折返；锚点间距全部 ≥2。路径总长 ~86（原 89.3，-3.7% 在容差内）
-const PASS_ANCHORS = [
-  { x: 1.5, y: 2.0 }, { x: 5.5, y: 1.4 }, { x: 10.5, y: 2.7 },
-  { x: 16.0, y: 1.7 }, { x: 21.5, y: 2.8 }, { x: 26.0, y: 1.8 },
-  { x: 28.7, y: 3.25 }, { x: 28.7, y: 6.35 }, { x: 26.0, y: 7.9 },
-  { x: 21.0, y: 8.5 }, { x: 15.0, y: 7.6 }, { x: 9.5, y: 8.6 },
-  { x: 4.5, y: 6.7 }, { x: 2.47, y: 7.83 }, { x: 2.47, y: 10.18 },
-  { x: 4.5, y: 11.35 }, { x: 9.5, y: 11.1 }, { x: 15.2, y: 11.35 },
-  { x: 20.5, y: 10.9 }, { x: 26.4, y: 10.5 },
-];
-const PASS_SWING = [
-  { A: 0.10, bias: 0.03, k1: 1, p1: 0.5, k2: 3.0, p2: 2.1 },   // r1 →（顶段缓波）
-  { A: 0.10, bias: -0.04, k1: 1, p1: 2.3, k2: 4.0, p2: 0.8 },
-  { A: 0.11, bias: 0.05, k1: 1, p1: 1.2, k2: 4.0, p2: 3.9 },
-  { A: 0.11, bias: -0.05, k1: 1, p1: 3.1, k2: 4.0, p2: 1.5 },
-  { A: 0.11, bias: 0, k1: 1, p1: 0.9, k2: 3.0, p2: 2.7 },      // r1 →（入弯收敛）
-  { A: 0.08, bias: 0, k1: 1, p1: 1.1, k2: 2.0, p2: 0.4 },      // 发夹 1 东弧 ↓
-  { A: 0.08, bias: 0.02, k1: 1, p1: 2.1, k2: 2.0, p2: 1.3 },
-  { A: 0.08, bias: 0, k1: 1, p1: 0.4, k2: 2.0, p2: 2.5 },
-  { A: 0.11, bias: -0.03, k1: 1, p1: 1.9, k2: 3.0, p2: 0.7 },  // r2 ←
-  { A: 0.11, bias: 0.04, k1: 1, p1: 0.6, k2: 4.0, p2: 3.2 },
-  { A: 0.11, bias: -0.04, k1: 1, p1: 2.7, k2: 4.0, p2: 1.2 },
-  { A: 0.11, bias: 0, k1: 1, p1: 1.6, k2: 3.0, p2: 0.3 },
-  { A: 0.07, bias: 0, k1: 1, p1: 0.9, k2: 2.0, p2: 1.8 },      // 发夹 2 西弧 ↓
-  { A: 0.07, bias: 0.02, k1: 1, p1: 2.3, k2: 2.0, p2: 0.5 },
-  { A: 0.07, bias: 0, k1: 1, p1: 1.5, k2: 2.0, p2: 2.9 },
-  { A: 0.10, bias: 0, k1: 1, p1: 0.8, k2: 3.0, p2: 1.6 },      // r3 →（底段贴边低幅）
-  { A: 0.10, bias: 0.02, k1: 1, p1: 2.5, k2: 3.0, p2: 0.2 },
-  { A: 0.11, bias: -0.02, k1: 1, p1: 1.3, k2: 3.0, p2: 2.6 },
-  { A: 0.11, bias: 0, k1: 1, p1: 3.2, k2: 3.0, p2: 1.1 },      // r3 →（入城段）
-];
-// 塔位双侧夹道（T17a，v23）：走廊两侧各布一排——
-// A/C/E 压顶段南缘、B/D 压顶段北缘（双侧夹道）；F 卡发夹 1 东弧外缘、G 压发夹 1 底+r2 起点；
-// H/I 双夹 r2 南北走廊；I 兼顾溪谷；J 压 r2 西段北缘；K/L 双夹发夹 2 西弧（外/内侧对射，L 兼看 r3 起点）；
-// M/N/O 压底段北缘一线护基地口。15 塔位 = 原 12 + 发夹 2 内侧补位，全图无单侧盲区
+const PASS_ANCHORS = // T35 重设计：回环螺旋（真圆弧拐角 R=1.35 + 缓波）
+[
+    { x: 1.5, y: 2.05 }, { x: 6.6, y: 0.95 }, { x: 12.9, y: 2.84 }, { x: 19.5, y: 0.98 },
+    { x: 25.6, y: 2.52 }, { x: 29.42, y: 2.62 }, { x: 29.78, y: 5 }, { x: 29.1, y: 7.9 },
+    { x: 29.42, y: 10.26 }, { x: 23.5, y: 11.26 }, { x: 17, y: 9.82 }, { x: 10.8, y: 11.24 },
+    { x: 5.25, y: 10.32 }, { x: 5.02, y: 5.62 }, { x: 10.4, y: 6.3 }, { x: 15.8, y: 5.4 },
+    { x: 21.2, y: 6.28 }, { x: 26.3, y: 5.62 },
+  ];
+const PASS_SWING = mkSwing(18, 0.025);
+const PASS_CORNER_R = 1.35;
 const PASS_SLOTS = [
-  { id: 'A', x: 3.43, y: 2.84 }, { id: 'B', x: 8.70, y: 0.98 }, { id: 'C', x: 14.46, y: 3.17 },
-  { id: 'D', x: 20.11, y: 1.40 }, { id: 'E', x: 25.80, y: 3.03 }, { id: 'F', x: 29.85, y: 5.95 },
-  { id: 'G', x: 23.34, y: 7.18 }, { id: 'H', x: 17.73, y: 9.21 }, { id: 'I', x: 11.74, y: 7.05 },
-  { id: 'J', x: 7.08, y: 6.30 }, { id: 'K', x: 1.32, y: 9.66 }, { id: 'L', x: 3.60, y: 9.55 },
-  { id: 'M', x: 7.59, y: 10.02 }, { id: 'N', x: 13.57, y: 10.23 }, { id: 'O', x: 19.46, y: 9.84 },
-];
+    { id: 'A', x: 3.35, y: 2.89 }, { id: 'B', x: 7.08, y: 2.35 }, { id: 'C', x: 11.75, y: 3.76 }, { id: 'D', x: 17.11, y: 2.9 },
+    { id: 'E', x: 21.26, y: 2.65 }, { id: 'F', x: 26.27, y: 1.33 }, { id: 'G', x: 28.54, y: 4.83 }, { id: 'H', x: 30.38, y: 9.74 },
+    { id: 'I', x: 24.7, y: 9.85 }, { id: 'J', x: 20.33, y: 9.35 }, { id: 'K', x: 15.08, y: 9.03 }, { id: 'L', x: 10.71, y: 10.01 },
+    { id: 'M', x: 6.47, y: 9.29 }, { id: 'N', x: 5.33, y: 4.87 }, { id: 'O', x: 10.86, y: 7.44 }, { id: 'P', x: 15.3, y: 4.27 },
+    { id: 'Q', x: 20.08, y: 7.31 }, { id: 'R', x: 25.29, y: 7.24 },
+  ];
 
-// ---- 关卡 2：风车原野（中等，22 锚点三条大弧 + 双发夹，20 塔位，18 波） ----
+// ---- 关卡 2：风车原野（中等，流动大 S：三行缓波 + 两端大圆弧掉头，24 塔位，18 波） ----
 // v0.11 自然化重构（T10b）：开阔原野用大半径缓波——三条横贯段 y 渐变 ±0.7-1.5，
 // 两条圆弧发夹（R≈2.4）衔接，相邻锚点转角 ≤67°，无直角；路径总长 ~88（原 102.7，-14% 容差内）
-const MEADOW_ANCHORS = [
-  { x: 1.5, y: 2.2 }, { x: 5.0, y: 1.5 }, { x: 9.5, y: 3.0 },
-  { x: 14.0, y: 1.7 }, { x: 18.5, y: 3.0 }, { x: 23.5, y: 1.7 },
-  { x: 28.0, y: 2.2 }, { x: 30.1, y: 3.1 }, { x: 30.1, y: 5.5 },
-  { x: 28.0, y: 6.7 }, { x: 23.5, y: 7.6 }, { x: 19.0, y: 6.8 },
-  { x: 14.0, y: 7.7 }, { x: 9.0, y: 6.9 }, { x: 5.0, y: 6.4 },
-  { x: 2.6, y: 7.7 }, { x: 2.6, y: 10.1 }, { x: 5.0, y: 11.3 },
-  { x: 9.5, y: 11.0 }, { x: 14.5, y: 11.2 }, { x: 21.0, y: 10.6 },
-  { x: 26.0, y: 9.9 },
-];
-const MEADOW_SWING = [
-  { A: 0.10, bias: 0.03, k1: 1, p1: 0.7, k2: 3.0, p2: 2.2 },   // r1 →（原野大缓波）
-  { A: 0.10, bias: -0.04, k1: 1, p1: 2.4, k2: 4.0, p2: 0.9 },
-  { A: 0.11, bias: 0.05, k1: 1, p1: 1.3, k2: 4.0, p2: 3.8 },
-  { A: 0.10, bias: -0.05, k1: 1, p1: 3.2, k2: 4.0, p2: 1.4 },
-  { A: 0.11, bias: 0.04, k1: 1, p1: 0.5, k2: 4.0, p2: 2.6 },
-  { A: 0.11, bias: 0, k1: 1, p1: 2.0, k2: 3.0, p2: 0.6 },      // r1 →（入弯收敛）
-  { A: 0.07, bias: 0, k1: 1, p1: 1.0, k2: 2.0, p2: 0.5 },      // 发夹 1 东弧 ↓
-  { A: 0.08, bias: 0.02, k1: 1, p1: 2.2, k2: 2.0, p2: 1.2 },
-  { A: 0.07, bias: 0, k1: 1, p1: 0.3, k2: 2.0, p2: 2.4 },
-  { A: 0.11, bias: -0.03, k1: 1, p1: 1.8, k2: 3.0, p2: 0.8 },  // r2 ←
-  { A: 0.10, bias: 0.04, k1: 1, p1: 0.5, k2: 4.0, p2: 3.0 },
-  { A: 0.11, bias: -0.04, k1: 1, p1: 2.6, k2: 4.0, p2: 1.1 },
-  { A: 0.11, bias: 0.04, k1: 1, p1: 1.0, k2: 4.0, p2: 2.8 },
-  { A: 0.11, bias: 0, k1: 1, p1: 3.0, k2: 3.0, p2: 0.4 },
-  { A: 0.07, bias: 0, k1: 1, p1: 0.8, k2: 2.0, p2: 1.9 },      // 发夹 2 西弧 ↓
-  { A: 0.08, bias: 0.02, k1: 1, p1: 2.4, k2: 2.0, p2: 0.6 },
-  { A: 0.07, bias: 0, k1: 1, p1: 1.4, k2: 2.0, p2: 2.8 },
-  { A: 0.09, bias: 0, k1: 1, p1: 0.9, k2: 3.0, p2: 1.7 },      // r3 →（底段贴边低幅）
-  { A: 0.09, bias: 0.02, k1: 1, p1: 2.2, k2: 3.0, p2: 0.3 },
-  { A: 0.10, bias: -0.02, k1: 1, p1: 1.5, k2: 3.0, p2: 2.5 },
-  { A: 0.10, bias: 0, k1: 1, p1: 3.1, k2: 3.0, p2: 1.0 },      // r3 →（入城段）
-];
-// 塔位双侧夹道（T17a，v23）：走廊两侧各布一排——
-// A-F 南北交替双夹顶段大缓波（A/C/E 南缘、B/D/F 北缘）；G 压发夹 1 西缘；
-// H/I/J/K 双夹 r2 南北走廊（I 北缘、J 南缘、K 北缘、L 南缘）；M 压 r2 西段北缘；
-// N 压发夹 2 东弧内侧；O/P/Q/R/S 压底段北缘一线（S 补基地入口北口）；T 护基地口南侧。
-// 20 塔位 = 原 15 + 基地入口北口补位，弯道内外侧兼顾
+const MEADOW_ANCHORS = // T35 重设计：流动大 S（三行缓波 + 两端大圆弧掉头 R=1.55）
+[
+    { x: 1.5, y: 2.05 }, { x: 13.5, y: 1.45 }, { x: 25.9, y: 2.05 }, { x: 29.2, y: 2.75 },
+    { x: 29.2, y: 6.45 }, { x: 22.8, y: 7.15 }, { x: 16, y: 5.85 }, { x: 9, y: 7.1 },
+    { x: 4.2, y: 6.55 }, { x: 3.05, y: 8.5 }, { x: 4.6, y: 10.15 }, { x: 15, y: 10 },
+    { x: 26.1, y: 10.45 },
+  ];
+const MEADOW_SWING = mkSwing(13, 0.03);
+const MEADOW_CORNER_R = 1.55;
 const MEADOW_SLOTS = [
-  { id: 'A', x: 3.94, y: 2.86 }, { id: 'B', x: 7.75, y: 1.15 }, { id: 'C', x: 12.13, y: 3.42 },
-  { id: 'D', x: 16.65, y: 1.23 }, { id: 'E', x: 20.81, y: 3.63 }, { id: 'F', x: 25.32, y: 0.71 },
-  { id: 'G', x: 29.08, y: 3.91 }, { id: 'H', x: 28.94, y: 7.49 }, { id: 'I', x: 23.70, y: 6.39 },
-  { id: 'J', x: 19.20, y: 8.01 }, { id: 'K', x: 14.56, y: 6.43 }, { id: 'L', x: 9.86, y: 8.20 },
-  { id: 'M', x: 6.95, y: 5.46 }, { id: 'N', x: 3.72, y: 9.17 }, { id: 'O', x: 6.19, y: 10.09 },
-  { id: 'P', x: 10.42, y: 10.03 }, { id: 'Q', x: 15.38, y: 9.96 }, { id: 'R', x: 19.99, y: 9.58 },
-  { id: 'S', x: 23.30, y: 9.30 }, { id: 'T', x: 23.93, y: 11.32 },
-];
+    { id: 'A', x: 3.16, y: 3.18 }, { id: 'B', x: 6.22, y: 3.02 }, { id: 'C', x: 9.62, y: 2.84 }, { id: 'D', x: 13.06, y: 2.69 },
+    { id: 'E', x: 16.34, y: 2.8 }, { id: 'F', x: 19.76, y: 2.93 }, { id: 'G', x: 23.19, y: 3.11 }, { id: 'H', x: 26.88, y: 1.02 },
+    { id: 'I', x: 28, y: 4.09 }, { id: 'J', x: 27.9, y: 7.8 }, { id: 'K', x: 24.19, y: 5.78 }, { id: 'L', x: 20.7, y: 7.98 },
+    { id: 'M', x: 17.78, y: 4.96 }, { id: 'N', x: 14.39, y: 7.36 }, { id: 'O', x: 10.59, y: 5.6 }, { id: 'P', x: 7.22, y: 8.08 },
+    { id: 'Q', x: 3.3, y: 6.05 }, { id: 'R', x: 5.06, y: 8.88 }, { id: 'S', x: 7.77, y: 11.2 }, { id: 'T', x: 11.2, y: 8.83 },
+    { id: 'U', x: 14.65, y: 11.21 }, { id: 'V', x: 18.1, y: 8.92 }, { id: 'W', x: 21.41, y: 11.25 }, { id: 'X', x: 24.15, y: 9.17 },
+  ];
 const WAVES_MEADOW = [
   { groups: [['militia', 8]] },
   { groups: [['militia', 8], ['scout', 4]] },
@@ -713,57 +692,28 @@ const WAVES_MEADOW = [
   { groups: [['warlord', 1], ['golem', 2], ['wolf', 8], ['bat', 6]] },
 ];
 
-// ---- 关卡 3：灰烬峡谷（困难，20 锚点三条险道 + 双回旋弯，26 塔位，20 波） ----
+// ---- 关卡 3：灰烬峡谷（困难，Z 字大台阶：真圆弧拐角，26 塔位，20 波） ----
 // v0.11 自然化重构（T10b）：峡谷栈道改为三条横贯险道 + 两条 R2.1-2.3 圆弧回旋弯，
 // 段内 y 起伏 ±0.75-0.9，相邻锚点转角 ≤63°，无直角折返。
 // 注意：12 行地图 + 锚点间距≥2 + 平滑回旋（≥4 格垂直跨度）的几何上限只有三条横贯段，
 // 路径总长 ~82（原 134.4，-39%，超出 ±15% 容差——峡谷长度与「无直角」二选一，详见回传报告）
-const CANYON_ANCHORS = [
-  { x: 1.2, y: 1.9 }, { x: 5.2, y: 1.5 }, { x: 10.2, y: 3.0 },
-  { x: 15.2, y: 1.4 }, { x: 20.2, y: 3.0 }, { x: 25.6, y: 1.6 },
-  { x: 27.59, y: 2.75 }, { x: 27.59, y: 5.05 }, { x: 25.6, y: 6.2 },
-  { x: 20.6, y: 7.0 }, { x: 15.6, y: 6.0 }, { x: 10.6, y: 7.0 },
-  { x: 4.6, y: 6.2 }, { x: 2.78, y: 7.25 }, { x: 2.78, y: 9.35 },
-  { x: 4.6, y: 10.2 }, { x: 9.6, y: 10.0 }, { x: 14.8, y: 9.7 },
-  { x: 20.2, y: 10.1 }, { x: 26.0, y: 9.5 },
-];
-const CANYON_SWING = [
-  { A: 0.10, bias: 0.03, k1: 1, p1: 0.5, k2: 3.0, p2: 2.1 },   // r1 →（险道起伏）
-  { A: 0.10, bias: -0.04, k1: 1, p1: 2.3, k2: 4.0, p2: 0.8 },
-  { A: 0.11, bias: 0.05, k1: 1, p1: 1.2, k2: 4.0, p2: 3.9 },
-  { A: 0.11, bias: -0.05, k1: 1, p1: 3.1, k2: 4.0, p2: 1.5 },
-  { A: 0.11, bias: 0.03, k1: 1, p1: 0.9, k2: 4.0, p2: 2.7 },
-  { A: 0.07, bias: 0, k1: 1, p1: 1.1, k2: 2.0, p2: 0.4 },      // 回旋弯 1 东弧 ↓
-  { A: 0.07, bias: 0.02, k1: 1, p1: 2.1, k2: 2.0, p2: 1.3 },
-  { A: 0.07, bias: 0, k1: 1, p1: 0.4, k2: 2.0, p2: 2.5 },
-  { A: 0.11, bias: -0.03, k1: 1, p1: 1.9, k2: 3.0, p2: 0.7 },  // r2 ←
-  { A: 0.11, bias: 0.04, k1: 1, p1: 0.6, k2: 4.0, p2: 3.2 },
-  { A: 0.11, bias: -0.04, k1: 1, p1: 2.7, k2: 4.0, p2: 1.2 },
-  { A: 0.11, bias: 0, k1: 1, p1: 1.6, k2: 4.0, p2: 0.3 },
-  { A: 0.07, bias: 0, k1: 1, p1: 0.9, k2: 2.0, p2: 1.8 },      // 回旋弯 2 西弧 ↓
-  { A: 0.07, bias: 0.02, k1: 1, p1: 2.3, k2: 2.0, p2: 0.5 },
-  { A: 0.07, bias: 0, k1: 1, p1: 1.5, k2: 2.0, p2: 2.9 },
-  { A: 0.10, bias: 0, k1: 1, p1: 0.8, k2: 3.0, p2: 1.6 },      // r3 →（底段低幅）
-  { A: 0.11, bias: 0.02, k1: 1, p1: 2.5, k2: 3.0, p2: 0.2 },
-  { A: 0.11, bias: -0.02, k1: 1, p1: 1.3, k2: 3.0, p2: 2.6 },
-  { A: 0.11, bias: 0, k1: 1, p1: 3.2, k2: 3.0, p2: 1.1 },      // r3 →（入城段）
-];
-// 塔位双侧夹道（T17a，v23）：走廊两侧各布一排——
-// A-I 南北交替双夹顶段险道（A/C/E/G/I 南缘、B/D/F/H 北缘）；I/J 双夹回旋弯 1（西缘内/东缘外对射）；
-// K 卡回旋弯 1 出口；L/M/O/Q 双夹 r2 北缘、N/P 双夹 r2 南缘；R/S 双夹回旋弯 2（东缘内/西缘外对射）；
-// T 压回旋弯 2 南出口 + r3 起点；U/W 北缘、V/X/Y 南缘双夹底段（Y 兼护基地口南口）。
-// 26 塔位 = 原 20 + 回旋弯 1 东外侧 / 回旋弯 2 西外侧补位，两大回旋弯均实现双侧对射
+const CANYON_ANCHORS = // T35 重设计：Z 字大台阶（上横 → 右圆折 → 长斜切 → 左圆折 → 底横 R=1.45）
+[
+    { x: 1.5, y: 1.95 }, { x: 14.5, y: 1.58 }, { x: 28.5, y: 2.1 }, { x: 29.35, y: 2.85 },
+    { x: 29.35, y: 5.55 }, { x: 15, y: 6.9 }, { x: 4.55, y: 7.62 }, { x: 4.35, y: 10.15 },
+    { x: 14.8, y: 10.32 }, { x: 26.05, y: 10.45 },
+  ];
+const CANYON_SWING = mkSwing(10, 0.03);
+const CANYON_CORNER_R = 1.45;
 const CANYON_SLOTS = [
-  { id: 'A', x: 3.46, y: 2.83 }, { id: 'B', x: 5.90, y: 0.62 }, { id: 'C', x: 8.24, y: 3.64 },
-  { id: 'D', x: 11.46, y: 1.41 }, { id: 'E', x: 15.14, y: 2.63 }, { id: 'F', x: 18.38, y: 1.17 },
-  { id: 'G', x: 21.31, y: 3.96 }, { id: 'H', x: 24.13, y: 0.77 }, { id: 'I', x: 26.54, y: 3.46 },
-  { id: 'J', x: 29.20, y: 3.90 }, { id: 'K', x: 27.38, y: 6.47 }, { id: 'L', x: 23.64, y: 5.41 },
-  { id: 'M', x: 17.62, y: 5.22 }, { id: 'N', x: 14.35, y: 7.49 }, { id: 'O', x: 10.81, y: 5.78 },
-  { id: 'P', x: 7.45, y: 7.82 }, { id: 'Q', x: 4.21, y: 5.19 }, { id: 'R', x: 1.25, y: 8.30 },
-  { id: 'S', x: 3.92, y: 8.58 }, { id: 'T', x: 5.23, y: 11.34 }, { id: 'U', x: 8.63, y: 8.86 },
-  { id: 'V', x: 11.81, y: 11.02 }, { id: 'W', x: 15.09, y: 8.67 }, { id: 'X', x: 18.29, y: 11.06 },
-  { id: 'Y', x: 21.78, y: 10.99 }, { id: 'Z', x: 23.74, y: 10.90 },
-];
+    { id: 'A', x: 3.14, y: 3.11 }, { id: 'B', x: 5.79, y: 3.05 }, { id: 'C', x: 8.8, y: 2.93 }, { id: 'D', x: 11.85, y: 2.83 },
+    { id: 'E', x: 14.78, y: 2.8 }, { id: 'F', x: 17.85, y: 2.92 }, { id: 'G', x: 20.89, y: 2.99 }, { id: 'H', x: 24.01, y: 0.72 },
+    { id: 'I', x: 26.96, y: 3.27 }, { id: 'J', x: 30.54, y: 3.26 }, { id: 'K', x: 27.8, y: 4.49 }, { id: 'L', x: 25.08, y: 7.17 },
+    { id: 'M', x: 21.85, y: 5.05 }, { id: 'N', x: 19.02, y: 7.72 }, { id: 'O', x: 15.74, y: 5.62 }, { id: 'P', x: 12.94, y: 8.25 },
+    { id: 'Q', x: 9.71, y: 6.04 }, { id: 'R', x: 6.89, y: 8.65 }, { id: 'S', x: 3.24, y: 8.69 }, { id: 'T', x: 6.57, y: 11.29 },
+    { id: 'U', x: 9.67, y: 9.06 }, { id: 'V', x: 12.67, y: 11.28 }, { id: 'W', x: 15.76, y: 9.15 }, { id: 'X', x: 18.8, y: 9.18 },
+    { id: 'Y', x: 21.82, y: 9.18 }, { id: 'Z', x: 24.05, y: 9.21 },
+  ];
 // v22 自然化重平衡（T10c）：回旋弯走廊加宽后双排覆盖密度 -30~35%，路径 -39%，
 // 原波次表结构性超压。早期波（塔未铺起的真空期）减半、重骑/魔像后移，晚期爆量波 -20~30%；
 // hpMult/成长曲线不动，峡谷仍是全战役最高难度段。
@@ -1187,50 +1137,50 @@ export const MAP_DEFS = {
   pass: {
     id: 'pass', name: '赤岩隘口', en: 'Rampart Pass',
     theme: 'green', seed: 20261215,
-    anchors: PASS_ANCHORS, swing: PASS_SWING, slots: PASS_SLOTS,
+    anchors: PASS_ANCHORS, swing: PASS_SWING, cornerR: PASS_CORNER_R, slots: PASS_SLOTS,
     scene: {
       fields: {
-        wheat: { x0: 1.0, x1: 6.2, y0: 5.0, y1: 8.4 },
-        veg: { x0: 27.8, x1: 31.3, y0: 9.9, y1: 11.4 },
-        pasture: { x0: 23.5, x1: 30.8, y0: 0.5, y1: 1.6 },
+        wheat: { x0: 0.8, x1: 3.4, y0: 4.4, y1: 8.2 },
+        veg: { x0: 9.6, x1: 11.4, y0: 8.5, y1: 9.5 },
+        pasture: { x0: 23.6, x1: 31.2, y0: 0.3, y1: 0.8 },
       },
-      stream: [[11.9, 3.85], [12.5, 4.8], [12.0, 5.9], [10.8, 6.8], [9.0, 7.4], [7.2, 7.0], [5.8, 6.3], [4.6, 6.55], [3.9, 7.4], [3.7, 8.2]],
-      pond: { x: 30.2, y: 9.3, rx: 1.2, ry: 0.6 },
-      bridge: { x: 4.2, y: 7.05, ang: 0.72 },
-      spring: { x: 760, y: 246 },
-      mounds: [[25.6, 121.6, 118, 96], [371.2, 435.2, 96, 51.2], [57.6, 384, 51.2, 76.8], [1715.2, 505.6, 57.6, 38.4]],
+      stream: [],
+      pond: null,
+      bridge: null,
+      spring: null,
+      mounds: [],
       spawnRect: { x0: 0.45, x1: 2.55, y0: 0.55, y1: 3.35 },
-      baseRect: { x0: 25.35, x1: 27.55, y0: 8.75, y1: 11.05 },
-      heroStart: { x: 23.0, y: 9.3 },
+      baseRect: { x0: 24.9, x1: 27.3, y0: 3.9, y1: 6.5 },
+      heroStart: { x: 22.5, y: 8.0 },
       customDecor: false,
     },
   },
   meadow: {
     id: 'meadow', name: '风车原野', en: 'Windmill Fields',
     theme: 'meadow', seed: 20261216,
-    anchors: MEADOW_ANCHORS, swing: MEADOW_SWING, slots: MEADOW_SLOTS,
+    anchors: MEADOW_ANCHORS, swing: MEADOW_SWING, cornerR: MEADOW_CORNER_R, slots: MEADOW_SLOTS,
     scene: {
       fields: {
         wheat: { x0: 29.4, x1: 31.4, y0: 7.4, y1: 9.4 },
-        veg: { x0: 0.5, x1: 6.2, y0: 5.2, y1: 8.4 },
-        pasture: { x0: 27.0, x1: 31.2, y0: 0.4, y1: 1.6 },
+        veg: { x0: 7.2, x1: 11.2, y0: 0.35, y1: 0.9 },
+        pasture: { x0: 27.5, x1: 31.2, y0: 0.35, y1: 1.1 },
       },
       stream: [],
-      pond: { x: 1.9, y: 3.4, rx: 1.2, ry: 0.6 },
+      pond: { x: 1.8, y: 4.1, rx: 1.2, ry: 0.6 },
       bridge: null,
       spring: null,
       mounds: [],
-      windmill: { x: 27.8, y: 5.5 },
-      spawnRect: { x0: 0.45, x1: 2.55, y0: 0.05, y1: 2.85 },
-      baseRect: { x0: 24.85, x1: 27.05, y0: 9.05, y1: 11.35 },
-      heroStart: { x: 11.5, y: 8.9 },
+      windmill: { x: 22.8, y: 4.75 },
+      spawnRect: { x0: 0.45, x1: 2.55, y0: 0.55, y1: 3.35 },
+      baseRect: { x0: 24.95, x1: 27.15, y0: 9.3, y1: 11.5 },
+      heroStart: { x: 15.5, y: 8.6 },
       customDecor: true,
     },
   },
   canyon: {
     id: 'canyon', name: '灰烬峡谷', en: 'Ember Canyon',
     theme: 'canyon', seed: 20261217,
-    anchors: CANYON_ANCHORS, swing: CANYON_SWING, slots: CANYON_SLOTS,
+    anchors: CANYON_ANCHORS, swing: CANYON_SWING, cornerR: CANYON_CORNER_R, slots: CANYON_SLOTS,
     scene: {
       fields: { wheat: null, veg: null, pasture: null },
       stream: [],
@@ -1238,193 +1188,107 @@ export const MAP_DEFS = {
       bridge: null,
       spring: null,
       mounds: [],
-      spawnRect: { x0: 0.45, x1: 2.55, y0: 0.05, y1: 2.85 },
-      baseRect: { x0: 24.85, x1: 27.05, y0: 8.65, y1: 10.95 },
-      heroStart: { x: 12.0, y: 8.3 },
+      spawnRect: { x0: 0.45, x1: 2.55, y0: 0.55, y1: 3.35 },
+      baseRect: { x0: 24.9, x1: 27.1, y0: 9.25, y1: 11.45 },
+      heroStart: { x: 14.5, y: 8.2 },
       customDecor: true,
     },
   },
   // ---- T17b 边荒远征三图（设计稿 B 方案修订版：塔位 22/22/23 座） ----
   frost: {
     id: 'frost', name: '雪岭关隘', en: 'Frost Ridge', theme: 'frost', seed: 20261218,
-    anchors: [
-      { x: 1.3, y: 2.1 }, { x: 5.2, y: 3.2 }, { x: 10.2, y: 1.3 },
-      { x: 15.6, y: 3.3 }, { x: 20.8, y: 1.3 }, { x: 26.2, y: 2.3 },
-      { x: 28.3, y: 4.4 }, { x: 28.3, y: 6.6 }, { x: 26.2, y: 8.4 },
-      { x: 20.4, y: 6.8 }, { x: 15.0, y: 8.7 }, { x: 9.6, y: 6.7 },
-      { x: 4.4, y: 7.1 }, { x: 2.5, y: 8.4 }, { x: 2.5, y: 10.4 },
-      { x: 4.4, y: 11.5 }, { x: 8.0, y: 11.2 }, { x: 13.2, y: 11.4 },
-      { x: 18.8, y: 11.0 }, { x: 25.6, y: 10.4 },
+    anchors: // T35 重设计：竖向蜿蜒五列（S 竖流 + 圆角折返，底段入城 R=1.25）
+[
+      { x: 1.45, y: 1.75 }, { x: 3.2, y: 1.75 }, { x: 4, y: 3.05 }, { x: 2.4, y: 4.35 },
+      { x: 4, y: 5.65 }, { x: 2.4, y: 6.95 }, { x: 4, y: 8.25 }, { x: 3.2, y: 10.35 },
+      { x: 5.9, y: 10.62 }, { x: 8.6, y: 10.35 }, { x: 7.8, y: 9.05 }, { x: 9.4, y: 7.75 },
+      { x: 7.8, y: 6.45 }, { x: 9.4, y: 5.15 }, { x: 7.8, y: 3.85 }, { x: 8.6, y: 1.75 },
+      { x: 11.2, y: 1.5 }, { x: 14, y: 1.75 }, { x: 14.8, y: 3.05 }, { x: 13.2, y: 4.35 },
+      { x: 14.8, y: 5.65 }, { x: 13.2, y: 6.95 }, { x: 14.8, y: 8.25 }, { x: 14, y: 10.35 },
+      { x: 16.8, y: 10.6 }, { x: 19.4, y: 10.35 }, { x: 18.6, y: 9.05 }, { x: 20.2, y: 7.75 },
+      { x: 18.6, y: 6.45 }, { x: 20.2, y: 5.15 }, { x: 18.6, y: 3.85 }, { x: 19.4, y: 1.75 },
+      { x: 22, y: 1.52 }, { x: 24.8, y: 1.75 }, { x: 25.6, y: 3.05 }, { x: 24, y: 4.35 },
+      { x: 25.6, y: 5.65 }, { x: 24, y: 6.95 }, { x: 25.6, y: 8.25 }, { x: 24.8, y: 10.35 },
+      { x: 26.9, y: 10.4 },
     ],
-    swing: [
-      { A: 0.10, bias: 0.03, k1: 1, p1: 0.5, k2: 3.0, p2: 2.1 },
-      { A: 0.10, bias: -0.04, k1: 1, p1: 2.3, k2: 4.0, p2: 0.8 },
-      { A: 0.11, bias: 0.05, k1: 1, p1: 1.2, k2: 4.0, p2: 3.9 },
-      { A: 0.10, bias: -0.05, k1: 1, p1: 3.1, k2: 4.0, p2: 1.5 },
-      { A: 0.11, bias: 0.02, k1: 1, p1: 0.9, k2: 3.0, p2: 2.7 },
-      { A: 0.07, bias: 0, k1: 1, p1: 1.1, k2: 2.0, p2: 0.4 },    // 东发夹（环冰湖）
-      { A: 0.07, bias: 0.02, k1: 1, p1: 2.1, k2: 2.0, p2: 1.3 },
-      { A: 0.07, bias: 0, k1: 1, p1: 0.4, k2: 2.0, p2: 2.5 },
-      { A: 0.11, bias: -0.03, k1: 1, p1: 1.9, k2: 3.0, p2: 0.7 },
-      { A: 0.11, bias: 0.04, k1: 1, p1: 0.6, k2: 4.0, p2: 3.2 },
-      { A: 0.11, bias: -0.04, k1: 1, p1: 2.7, k2: 4.0, p2: 1.2 },
-      { A: 0.10, bias: 0, k1: 1, p1: 1.6, k2: 3.0, p2: 0.3 },
-      { A: 0.07, bias: 0, k1: 1, p1: 0.9, k2: 2.0, p2: 1.8 },    // 西发夹
-      { A: 0.07, bias: 0.02, k1: 1, p1: 2.3, k2: 2.0, p2: 0.5 },
-      { A: 0.07, bias: 0, k1: 1, p1: 1.5, k2: 2.0, p2: 2.9 },
-      { A: 0.10, bias: 0, k1: 1, p1: 0.8, k2: 3.0, p2: 1.6 },
-      { A: 0.10, bias: 0.02, k1: 1, p1: 2.5, k2: 3.0, p2: 0.2 },
-      { A: 0.11, bias: -0.02, k1: 1, p1: 1.3, k2: 3.0, p2: 2.6 },
-      { A: 0.11, bias: 0, k1: 1, p1: 3.2, k2: 3.0, p2: 1.1 },
-    ],
+    swing: mkSwing(41, 0.02),
+    cornerR: 1.25,
     slots: [
-      // 顶段北排
-      { id: 'A',  x: 4.0,  y: 0.7 },  { id: 'A2', x: 7.4,  y: 0.6 },  // A2 infill
-      { id: 'B',  x: 10.6, y: 0.5 },  // 距路 0.92 全图最紧，slot-dev 复核
-      { id: 'C',  x: 16.6, y: 0.7 },  { id: 'C2', x: 19.4, y: 0.6 },  // C2 infill
-      { id: 'D',  x: 22.4, y: 0.6 },
-      // 走廊层（南压顶段/北压中段）
-      { id: 'E',  x: 7.8,  y: 4.7 },  { id: 'F',  x: 13.4, y: 5.0 },
-      { id: 'G',  x: 19.2, y: 4.8 },  { id: 'H',  x: 24.2, y: 5.0 },
-      // 东发夹内外对射
-      { id: 'I',  x: 30.3, y: 3.5 },  { id: 'J',  x: 30.3, y: 6.9 },
-      { id: 'K',  x: 26.0, y: 4.7 },
-      // 西发夹
-      { id: 'L',  x: 1.3,  y: 9.7 },  { id: 'M',  x: 5.2,  y: 9.6 },
-      { id: 'M2', x: 3.9,  y: 8.9 },  // infill（摆动余量已计）
-      // 走廊层 2（南压中段/北压底段）
-      { id: 'N',  x: 9.8,  y: 9.7 },  { id: 'O',  x: 15.6, y: 9.9 },  { id: 'P',  x: 21.4, y: 9.7 },
-      // 基地东翼
-      { id: 'Q',  x: 28.6, y: 9.3 },  { id: 'B1', x: 26.9, y: 9.7 },  { id: 'R',  x: 27.6, y: 11.1 },
+      { id: 'A', x: 4.89, y: 1.62 }, { id: 'B', x: 5.05, y: 3.58 }, { id: 'C', x: 5.13, y: 5.52 }, { id: 'D', x: 5.14, y: 7.65 },
+      { id: 'E', x: 5.81, y: 9.1 }, { id: 'F', x: 9.21, y: 10.05 }, { id: 'G', x: 6.85, y: 7.99 }, { id: 'H', x: 6.68, y: 6.1 },
+      { id: 'I', x: 10.38, y: 4.85 }, { id: 'J', x: 10.4, y: 3.1 }, { id: 'K', x: 12.54, y: 3.13 }, { id: 'L', x: 15.99, y: 3.43 },
+      { id: 'M', x: 15.91, y: 5.32 }, { id: 'N', x: 14.99, y: 6.99 }, { id: 'O', x: 16.12, y: 8.48 }, { id: 'P', x: 17.52, y: 9.03 },
+      { id: 'Q', x: 19.97, y: 9.22 }, { id: 'R', x: 17.75, y: 7.54 }, { id: 'S', x: 21.19, y: 4.95 }, { id: 'T', x: 17.41, y: 4.18 },
+      { id: 'U', x: 21.91, y: 3.03 }, { id: 'V', x: 23.67, y: 3.07 }, { id: 'W', x: 26.02, y: 4.08 }, { id: 'X', x: 25.68, y: 7.01 },
+      { id: 'Y', x: 24.04, y: 8.26 }, { id: 'Z', x: 24.28, y: 9.87 },
     ],
     scene: {
       fields: { wheat: null, veg: null, pasture: null },
       stream: [[31.2, 8.8], [31.0, 7.6], [31.0, 6.4]],      // 融雪溪
-      pond: { x: 30.74, y: 9.4, rx: 0.95, ry: 0.5 },         // 冰湖（设计 30.9 内收 0.16 满足界内护栏）
+      pond: { x: 30.74, y: 9.4, rx: 0.95, ry: 0.5 },         // 冰湖
       bridge: null, spring: null,
       mounds: [[86.4, 121.6, 108, 83], [1216, 428.8, 89.6, 51.2], [1830.4, 614.4, 70.4, 44.8]],  // 雪丘
       spawnRect: { x0: 0.45, x1: 2.55, y0: 0.55, y1: 3.35 },
-      baseRect: { x0: 24.5, x1: 26.7, y0: 9.3, y1: 11.6 },
-      heroStart: { x: 12.8, y: 9.5 },
+      baseRect: { x0: 25.75, x1: 27.95, y0: 9.05, y1: 11.3 },
+      heroStart: { x: 11.2, y: 6.2 },
       customDecor: true,
     },
   },
   marsh: {
     id: 'marsh', name: '红沼泽', en: 'Crimson Marsh', theme: 'marsh', seed: 20261219,
-    anchors: [
-      { x: 1.4, y: 2.3 }, { x: 5.4, y: 3.4 }, { x: 10.4, y: 1.3 },
-      { x: 15.8, y: 3.3 }, { x: 21.0, y: 1.4 }, { x: 26.0, y: 2.6 },
-      { x: 28.2, y: 4.2 }, { x: 28.2, y: 6.4 }, { x: 26.2, y: 7.8 },
-      { x: 20.4, y: 6.4 }, { x: 15.2, y: 8.5 }, { x: 10.0, y: 6.6 },
-      { x: 4.2, y: 7.0 }, { x: 2.4, y: 8.3 }, { x: 2.4, y: 10.5 },
-      { x: 4.4, y: 11.5 }, { x: 8.0, y: 11.2 }, { x: 13.4, y: 11.4 },
-      { x: 19.0, y: 11.0 }, { x: 25.4, y: 10.5 },
+    anchors: // T35 重设计：6 字环岛回旋（右侧大圆弧环抱 + 中庭入城 R=1.5）
+[
+      { x: 1.5, y: 1.9 }, { x: 11.5, y: 1.6 }, { x: 22.5, y: 2.35 }, { x: 25.5, y: 4.9 },
+      { x: 25.5, y: 8.6 }, { x: 22, y: 10.25 }, { x: 13, y: 10.5 }, { x: 4.95, y: 10.2 },
+      { x: 4.1, y: 7.2 }, { x: 11.5, y: 6.2 }, { x: 13.4, y: 6.3 },
     ],
-    swing: [
-      { A: 0.10, bias: 0.03, k1: 1, p1: 0.7, k2: 3.0, p2: 2.2 },
-      { A: 0.10, bias: -0.04, k1: 1, p1: 2.4, k2: 4.0, p2: 0.9 },
-      { A: 0.11, bias: 0.05, k1: 1, p1: 1.3, k2: 4.0, p2: 3.8 },
-      { A: 0.10, bias: -0.05, k1: 1, p1: 3.2, k2: 4.0, p2: 1.4 },
-      { A: 0.11, bias: 0.03, k1: 1, p1: 0.5, k2: 4.0, p2: 2.6 },
-      { A: 0.06, bias: 0, k1: 1, p1: 1.0, k2: 2.0, p2: 0.5 },    // 东发夹（浊潭贴身弯）
-      { A: 0.06, bias: 0.02, k1: 1, p1: 2.2, k2: 2.0, p2: 1.2 },
-      { A: 0.06, bias: 0, k1: 1, p1: 0.3, k2: 2.0, p2: 2.4 },
-      { A: 0.12, bias: -0.03, k1: 1, p1: 1.8, k2: 3.0, p2: 0.8 }, // 栈桥斜渡段
-      { A: 0.12, bias: 0.04, k1: 1, p1: 0.5, k2: 4.0, p2: 3.0 },
-      { A: 0.12, bias: -0.04, k1: 1, p1: 2.6, k2: 4.0, p2: 1.1 },
-      { A: 0.11, bias: 0, k1: 1, p1: 1.0, k2: 3.0, p2: 0.4 },
-      { A: 0.07, bias: 0, k1: 1, p1: 0.8, k2: 2.0, p2: 1.9 },    // 西发夹
-      { A: 0.07, bias: 0.02, k1: 1, p1: 2.4, k2: 2.0, p2: 0.6 },
-      { A: 0.07, bias: 0, k1: 1, p1: 1.4, k2: 2.0, p2: 2.8 },
-      { A: 0.09, bias: 0, k1: 1, p1: 0.9, k2: 3.0, p2: 1.7 },
-      { A: 0.09, bias: 0.02, k1: 1, p1: 2.2, k2: 3.0, p2: 0.3 },
-      { A: 0.10, bias: -0.02, k1: 1, p1: 1.5, k2: 3.0, p2: 2.5 },
-      { A: 0.10, bias: 0, k1: 1, p1: 3.1, k2: 3.0, p2: 1.0 },
-    ],
+    swing: mkSwing(11, 0.03),
+    cornerR: 1.5,
     slots: [
-      { id: 'A',  x: 3.6,  y: 0.6 },  { id: 'A2', x: 6.8,  y: 0.6 },  // A2 infill
-      { id: 'B',  x: 9.8,  y: 0.5 },  { id: 'C',  x: 16.0, y: 0.7 },
-      { id: 'C2', x: 19.4, y: 0.6 },  // C2 infill
-      { id: 'D',  x: 22.6, y: 0.6 },
-      { id: 'E',  x: 6.6,  y: 4.8 },  { id: 'F',  x: 12.6, y: 5.3 },  // F 正对栈桥
-      { id: 'G',  x: 19.0, y: 5.0 },  { id: 'H',  x: 24.0, y: 4.6 },
-      { id: 'I',  x: 29.9, y: 3.4 },  { id: 'J',  x: 29.9, y: 6.7 },
-      { id: 'K',  x: 25.8, y: 5.0 },
-      { id: 'L',  x: 1.2,  y: 9.7 },  { id: 'M',  x: 5.0,  y: 9.8 },
-      { id: 'M2', x: 3.8,  y: 8.6 },  // infill
-      { id: 'N',  x: 9.8,  y: 9.9 },  { id: 'O',  x: 15.4, y: 10.0 }, { id: 'P',  x: 21.2, y: 9.8 },
-      { id: 'Q',  x: 28.4, y: 9.2 },  { id: 'B1', x: 26.6, y: 9.6 },  { id: 'R',  x: 27.4, y: 11.1 },
+      { id: 'A', x: 3.13, y: 3.06 }, { id: 'B', x: 5.83, y: 2.96 }, { id: 'C', x: 8.87, y: 2.86 }, { id: 'D', x: 11.77, y: 2.83 },
+      { id: 'E', x: 14.88, y: 3.04 }, { id: 'F', x: 18.08, y: 0.84 }, { id: 'G', x: 20.94, y: 3.47 }, { id: 'H', x: 24.53, y: 2.47 },
+      { id: 'I', x: 24.3, y: 5.78 }, { id: 'J', x: 25.93, y: 9.53 }, { id: 'K', x: 21.85, y: 8.99 }, { id: 'L', x: 19.28, y: 9.14 },
+      { id: 'M', x: 16.21, y: 9.2 }, { id: 'N', x: 13.2, y: 9.3 }, { id: 'O', x: 10.23, y: 9.18 }, { id: 'P', x: 7.1, y: 9.08 },
+      { id: 'Q', x: 3.48, y: 9.35 }, { id: 'R', x: 6.01, y: 5.74 }, { id: 'S', x: 9.34, y: 7.68 }, { id: 'T', x: 11.34, y: 5.02 },
     ],
     scene: {
       fields: { wheat: null, veg: null, pasture: null },
       stream: [[31.0, 6.3], [30.6, 7.4], [30.0, 8.4]],       // 赤水溪
-      pond: { x: 30.84, y: 5.1, rx: 0.85, ry: 0.45 },         // 浊水潭（设计 31.0 内收 0.16 满足界内护栏）
-      bridge: { x: 12.8, y: 7.5, ang: -0.10 },                // 栈桥（跨中段路径）
+      pond: { x: 30.84, y: 5.1, rx: 0.85, ry: 0.45 },         // 浊水潭
+      bridge: null,
       spring: null,
       mounds: [[192, 96, 96, 70], [960, 512, 76.8, 51.2], [1600, 166.4, 83.2, 57.6]],  // 泥丘
       spawnRect: { x0: 0.45, x1: 2.55, y0: 0.55, y1: 3.35 },
-      baseRect: { x0: 24.3, x1: 26.5, y0: 9.4, y1: 11.7 },
-      heroStart: { x: 12.6, y: 9.6 },
+      baseRect: { x0: 12.25, x1: 14.55, y0: 5.2, y1: 7.45 },
+      heroStart: { x: 18.0, y: 6.4 },
       customDecor: true,
     },
   },
   dunes: {
     id: 'dunes', name: '黄沙古道', en: 'Golden Dunes', theme: 'dunes', seed: 20261220,
-    anchors: [
-      { x: 1.3, y: 1.9 }, { x: 4.6, y: 3.0 }, { x: 8.4, y: 1.3 },
-      { x: 12.4, y: 3.1 }, { x: 16.4, y: 1.3 }, { x: 20.6, y: 3.1 },
-      { x: 24.6, y: 1.5 }, { x: 27.4, y: 3.4 }, { x: 27.4, y: 6.0 },
-      { x: 25.0, y: 7.8 }, { x: 20.4, y: 6.4 }, { x: 15.4, y: 8.0 },
-      { x: 10.2, y: 6.4 }, { x: 4.6, y: 7.2 }, { x: 2.5, y: 8.5 },
-      { x: 2.5, y: 10.6 }, { x: 4.4, y: 11.6 }, { x: 8.6, y: 10.9 },
-      { x: 13.0, y: 11.4 }, { x: 17.6, y: 10.5 }, { x: 22.0, y: 11.3 },
-      { x: 25.8, y: 10.6 },
+    anchors: // T35 重设计：斜向三平行（三条缓坡斜行大道，圆角掉头 R=1.25）
+[
+      { x: 1.5, y: 1.75 }, { x: 28.85, y: 5.45 }, { x: 28.55, y: 8.1 }, { x: 4.75, y: 4.89 },
+      { x: 4.4, y: 7.55 }, { x: 26.05, y: 10.47 },
     ],
-    swing: [
-      { A: 0.10, bias: 0.03, k1: 1, p1: 0.6, k2: 3.0, p2: 2.0 },
-      { A: 0.10, bias: -0.04, k1: 1, p1: 2.2, k2: 3.2, p2: 0.8 }, // 沙梁段（k2 收敛防 maxStep）
-      { A: 0.11, bias: 0.05, k1: 1, p1: 1.1, k2: 3.2, p2: 3.7 },
-      { A: 0.10, bias: -0.05, k1: 1, p1: 3.0, k2: 3.2, p2: 1.4 },
-      { A: 0.11, bias: 0.04, k1: 1, p1: 0.6, k2: 3.2, p2: 2.5 },
-      { A: 0.10, bias: -0.03, k1: 1, p1: 2.8, k2: 3.2, p2: 0.9 },
-      { A: 0.11, bias: 0.02, k1: 1, p1: 1.0, k2: 3.0, p2: 2.6 },
-      { A: 0.07, bias: 0, k1: 1, p1: 1.1, k2: 2.0, p2: 0.4 },     // 东发夹（绕绿洲）
-      { A: 0.07, bias: 0.02, k1: 1, p1: 2.1, k2: 2.0, p2: 1.3 },
-      { A: 0.07, bias: 0, k1: 1, p1: 0.4, k2: 2.0, p2: 2.5 },
-      { A: 0.11, bias: -0.03, k1: 1, p1: 1.9, k2: 3.0, p2: 0.7 },
-      { A: 0.11, bias: 0.04, k1: 1, p1: 0.6, k2: 4.0, p2: 3.2 },
-      { A: 0.11, bias: -0.04, k1: 1, p1: 2.7, k2: 4.0, p2: 1.2 },
-      { A: 0.11, bias: 0, k1: 1, p1: 1.6, k2: 3.0, p2: 0.3 },
-      { A: 0.07, bias: 0, k1: 1, p1: 0.9, k2: 2.0, p2: 1.8 },     // 西发夹
-      { A: 0.07, bias: 0.02, k1: 1, p1: 2.3, k2: 2.0, p2: 0.5 },
-      { A: 0.07, bias: 0, k1: 1, p1: 1.5, k2: 2.0, p2: 2.9 },
-      { A: 0.10, bias: 0, k1: 1, p1: 0.8, k2: 3.0, p2: 1.6 },     // 沙谷弓段
-      { A: 0.10, bias: 0.02, k1: 1, p1: 2.5, k2: 3.0, p2: 0.2 },
-      { A: 0.11, bias: -0.02, k1: 1, p1: 1.3, k2: 3.0, p2: 2.6 },
-      { A: 0.11, bias: 0, k1: 1, p1: 3.2, k2: 3.0, p2: 1.1 },
-    ],
+    swing: mkSwing(6, 0.02),
+    cornerR: 1.25,
     slots: [
-      { id: 'A',  x: 3.4,  y: 0.6 },  { id: 'B',  x: 9.2,  y: 0.6 },
-      { id: 'C',  x: 15.0, y: 0.6 },  { id: 'D',  x: 21.0, y: 0.6 },  { id: 'E',  x: 26.4, y: 0.7 },
-      { id: 'F',  x: 7.0,  y: 4.6 },  { id: 'F2', x: 10.0, y: 4.9 },  // F2 infill
-      { id: 'G',  x: 12.8, y: 5.0 },  { id: 'H',  x: 18.6, y: 4.8 },
-      { id: 'H2', x: 20.8, y: 5.2 },  // H2 infill
-      { id: 'I',  x: 23.0, y: 5.0 },
-      { id: 'J',  x: 29.3, y: 3.0 },  { id: 'K',  x: 29.3, y: 6.6 },  { id: 'L',  x: 25.2, y: 4.6 },
-      { id: 'M',  x: 1.2,  y: 9.5 },  { id: 'M2', x: 3.8,  y: 9.0 },  // M2 infill（设计 (3.6,8.4) 距路 0.43 过近，东南移至距路 1.06）
-      { id: 'N',  x: 5.2,  y: 9.5 },
-      { id: 'O',  x: 10.0, y: 9.4 },  { id: 'P',  x: 15.6, y: 9.6 },  { id: 'Q',  x: 21.2, y: 9.4 },
-      { id: 'R',  x: 28.4, y: 9.2 },  { id: 'B1', x: 27.0, y: 9.9 },  { id: 'S',  x: 27.4, y: 11.3 },
+      { id: 'A', x: 3.24, y: 0.78 }, { id: 'B', x: 6.73, y: 1.25 }, { id: 'C', x: 10.29, y: 4.16 }, { id: 'D', x: 14.48, y: 2.28 },
+      { id: 'E', x: 18.04, y: 5.19 }, { id: 'F', x: 22.24, y: 3.33 }, { id: 'G', x: 25.78, y: 6.25 }, { id: 'H', x: 29.86, y: 7.15 },
+      { id: 'I', x: 24.29, y: 6.31 }, { id: 'J', x: 21.28, y: 8.33 }, { id: 'K', x: 17.42, y: 7.63 }, { id: 'L', x: 13.52, y: 7.28 },
+      { id: 'M', x: 9.63, y: 6.75 }, { id: 'N', x: 5.87, y: 6.25 }, { id: 'O', x: 5.17, y: 8.85 }, { id: 'P', x: 9.19, y: 9.4 },
+      { id: 'Q', x: 13.07, y: 9.92 }, { id: 'R', x: 16.94, y: 10.47 }, { id: 'S', x: 20.82, y: 10.98 }, { id: 'T', x: 24.22, y: 9.02 },
     ],
     scene: {
       fields: { wheat: null, veg: null, pasture: null },
       stream: [],
-      pond: { x: 30.79, y: 4.8, rx: 0.9, ry: 0.5 },           // 绿洲（设计 30.9 内收 0.11 满足界内护栏）
+      pond: { x: 30.79, y: 4.8, rx: 0.9, ry: 0.5 },           // 绿洲
       bridge: null, spring: null,
       mounds: [[128, 160, 115, 77], [896, 614, 96, 58], [1472, 282, 83, 51], [1984, 544, 102, 64]],  // 沙丘
       spawnRect: { x0: 0.45, x1: 2.55, y0: 0.55, y1: 3.35 },
-      baseRect: { x0: 24.7, x1: 26.9, y0: 9.5, y1: 11.7 },
-      heroStart: { x: 13.4, y: 9.3 },
+      baseRect: { x0: 24.95, x1: 27.15, y0: 9.3, y1: 11.5 },
+      heroStart: { x: 16.5, y: 8.4 },
       customDecor: true,
     },
   },
@@ -1437,23 +1301,23 @@ export const MAP_BASE_ORDER = ['pass', 'meadow', 'canyon', 'frost', 'marsh', 'du
 export const LEVELS = [
   {
     id: 'pass', mapId: 'pass', name: '赤岩隘口', en: 'Rampart Pass', difficulty: 1, unlock: null,
-    desc: '蜿蜒古道 · 15 双侧塔位 · 入门首选',
-    descEn: 'Winding road, 15 slots — a gentle start.',
+    desc: '回环古道 · 18 塔位 · 入门首选',
+    descEn: 'Looping road, 18 slots — a gentle start.',
     startGold: 150, startLives: 20,
     balance: { hpScalePerWave: 0.105, lateFrom: 10, lateExtra: 0.22, hpMult: 1.06, speedMult: 1.00, bossMult: 1.05 },
     waves: WAVES_PASS,
   },
   {
     id: 'meadow', mapId: 'meadow', name: '风车原野', en: 'Windmill Fields', difficulty: 2, unlock: 'pass',
-    desc: '九曲牧场 · 20 塔位 · 狼/蝠/重骑登场',
-    descEn: 'Winding fields, 20 slots — wolves, bats and riders.',
+    desc: '流线原野 · 24 塔位 · 狼/蝠/重骑登场',
+    descEn: 'Flowing fields, 24 slots — wolves, bats and riders.',
     startGold: 160, startLives: 20,
     balance: { hpScalePerWave: 0.108, lateFrom: 10, lateExtra: 0.21, hpMult: 1.14, speedMult: 1.00, bossMult: 1.03 },
     waves: WAVES_MEADOW,
   },
   {
     id: 'canyon', mapId: 'canyon', name: '灰烬峡谷', en: 'Ember Canyon', difficulty: 3, unlock: 'meadow',
-    desc: '峡谷险道 · 26 塔位 · 魔像/萨满/泰坦',
+    desc: '斜切峡谷 · 26 塔位 · 魔像/萨满/泰坦',
     descEn: 'Canyon switchback, 26 slots — golems, drummers, Titan.',
     startGold: 175, startLives: 20,
     balance: { hpScalePerWave: 0.113, lateFrom: 9, lateExtra: 0.225, hpMult: 1.26, speedMult: 1.00, bossMult: 1.05 },
@@ -1527,30 +1391,30 @@ export const LEVELS = [
     id: 'canyon_dawn', mapId: 'canyon', name: '灰烬峡谷 · 破晓', en: 'Ember Canyon: Daybreak', difficulty: 12, unlock: 'canyon_ember',
     desc: '破晓 · 总攻七连，双王同波，撑到天亮',
     descEn: 'Daybreak — seven assault waves, both kings together. Hold till dawn.',
-    startGold: 240, startLives: 20,
+    startGold: 300, startLives: 20,
     balance: { hpScalePerWave: 0.120, lateFrom: 9, lateExtra: 0.23, hpMult: 1.58, speedMult: 1.06, bossMult: 1.40 },
     waves: WAVES_CANYON_DAWN,
   },
   {
     id: 'frost', mapId: 'frost', name: '雪岭关隘', en: 'Frost Ridge', difficulty: 13, unlock: 'canyon_dawn',
-    desc: '雪岭 · 冰湖大回环，狼蝠借雪突袭',
-    descEn: 'Snowfield — frozen lake loop, wolves and bats in the snow.',
+    desc: '雪岭 · 竖流盘山道，狼蝠借雪突袭',
+    descEn: 'Snowfield — serpentine climb, wolves and bats in the snow.',
     startGold: 250, startLives: 20,
     balance: { hpScalePerWave: 0.118, lateFrom: 12, lateExtra: 0.26, hpMult: 1.30, speedMult: 1.03, bossMult: 1.40 },
     waves: WAVES_FROST,
   },
   {
     id: 'marsh', mapId: 'marsh', name: '红沼泽', en: 'Crimson Marsh', difficulty: 14, unlock: 'frost',
-    desc: '红沼泽 · 急弯栈桥，裂体/祭司/缚魂巨像',
-    descEn: 'Crimson Marsh — tight bends, boardwalk, splitters and priests.',
+    desc: '红沼泽 · 环岛木寨，裂体/祭司/缚魂巨像',
+    descEn: 'Crimson Marsh — island keep, splitters and priests.',
     startGold: 255, startLives: 20,
     balance: { hpScalePerWave: 0.119, lateFrom: 12, lateExtra: 0.27, hpMult: 1.50, speedMult: 1.03, bossMult: 1.42 },
     waves: WAVES_MARSH,
   },
   {
     id: 'dunes', mapId: 'dunes', name: '黄沙古道', en: 'Golden Dunes', difficulty: 15, unlock: 'marsh',
-    desc: '黄沙古道 · 沙梁回环，重骑沙暴，泰坦坐镇',
-    descEn: 'Golden Dunes — dune loops, rider sandstorm, Titan at the core.',
+    desc: '黄沙古道 · 斜行大道，重骑沙暴，泰坦坐镇',
+    descEn: 'Golden Dunes — slanted roads, rider sandstorm, Titan at the core.',
     startGold: 265, startLives: 20,
     balance: { hpScalePerWave: 0.120, lateFrom: 12, lateExtra: 0.28, hpMult: 1.22, speedMult: 1.04, bossMult: 1.44 },
     waves: WAVES_DUNES,
@@ -1647,7 +1511,7 @@ export function generateDailyGroups(n, seed) {
 
 // ================= 活动上下文（当前地图的活绑定导出，保持旧 API 兼容） =================
 
-export let PATH_POINTS = buildRoadPoints(MAPS.pass.anchors, MAPS.pass.swing);
+export let PATH_POINTS = buildRoadPoints(MAPS.pass.anchors, MAPS.pass.swing, MAPS.pass.cornerR);
 export let SLOTS = MAPS.pass.slots;
 export let WAVES = MAPS.pass.waves;
 export let TOTAL_WAVES = MAPS.pass.waves.length;
@@ -1662,7 +1526,7 @@ export function useMap(id) {
   const base = MAP_DEFS[m.mapId] || MAP_DEFS.pass;
   ACTIVE_MAP = m;
   ACTIVE_BASE = base;
-  PATH_POINTS = buildRoadPoints(m.anchors, m.swing);
+  PATH_POINTS = buildRoadPoints(m.anchors, m.swing, m.cornerR);
   SLOTS = m.slots;
   WAVES = m.waves;
   TOTAL_WAVES = m.waves.length;

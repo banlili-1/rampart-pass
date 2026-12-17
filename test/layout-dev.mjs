@@ -6,7 +6,7 @@ import { buildPath, nearestOnPath } from '../js/path.js';
 const ids = (process.argv[2] || 'pass,meadow,canyon').split(',');
 for (const id of ids) {
   const m = MAP_DEFS[id];
-  const pts = buildRoadPoints(m.anchors, m.swing);
+  const pts = buildRoadPoints(m.anchors, m.swing, m.cornerR);
   const path = buildPath(pts);
   let minSpacing = 999, maxTurn = 0; const turnList = [];
   for (let i = 0; i < m.anchors.length - 1; i++) {

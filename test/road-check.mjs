@@ -5,7 +5,7 @@ import { buildPath, nearestOnPath } from '../js/path.js';
 
 const map = MAPS.pass;
 const anchors = map.anchors;
-const pts = buildRoadPoints(anchors, map.swing);
+const pts = buildRoadPoints(anchors, map.swing, map.cornerR);
 const path = buildPath(pts);
 const fails = [];
 const ok = (cond, msg) => { if (!cond) fails.push(msg); };
@@ -59,7 +59,7 @@ ok(second.x > p0.x, '起点出发方向应为向右');
 ok(pN.x > prev.x, '终点进入方向应为向右（城门朝左）');
 
 // 纯函数可重复（确定性）
-const again = buildRoadPoints(anchors, map.swing);
+const again = buildRoadPoints(anchors, map.swing, map.cornerR);
 ok(again.length === pts.length && again[7].x === pts[7].x && again[7].y === pts[7].y, 'buildRoadPoints 非确定性');
 
 console.log(JSON.stringify({

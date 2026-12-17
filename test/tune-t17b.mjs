@@ -9,7 +9,7 @@ const TYPE_CYCLE_GROUND = ['arrow', 'mage', 'tesla', 'frost', 'barracks', 'artil
 const BRANCH = { arrow: 'marksman', barracks: 'paladin', mage: 'arcane', artillery: 'heavy', frost: 'glacier', tesla: 'storm', support: 'drum' };
 
 function planFor(map) {
-  const path = buildPath(buildRoadPoints(map.anchors, map.swing));
+  const path = buildPath(buildRoadPoints(map.anchors, map.swing, map.cornerR));
   // 与 sim.mjs 一致：按「路径覆盖时长」降序
   return map.slots
     .map((s) => {

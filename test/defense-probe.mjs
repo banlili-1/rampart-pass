@@ -4,7 +4,7 @@ import { buildPath } from '../js/path.js';
 
 for (const id of process.argv[2] ? process.argv[2].split(',') : ['pass', 'meadow', 'canyon', 'frost', 'marsh', 'dunes']) {
   const m = MAPS[id] && MAPS[id].mapId ? MAPS[id] : MAPS[id];
-  const path = buildPath(buildRoadPoints(m.anchors, m.swing));
+  const path = buildPath(buildRoadPoints(m.anchors, m.swing, m.cornerR));
   const hist = [0, 0, 0, 0, 0]; // 0/1/2/3/≥4 重覆盖
   for (const p of path.points) {
     let c = 0;

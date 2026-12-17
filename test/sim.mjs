@@ -32,7 +32,7 @@ function planFor(map) {
   // v0.10：仅当飞行敌人占绝对多数（≥45%，如空袭主题关）才切对空循环；
   // 中低飞行占比关一律走地面循环——前 4 位塔全可对空，且兵营第 5 位early拦截高速地面波（蜿蜒弯道依赖迎击线）
   const cycle = flying / Math.max(1, total) >= 0.45 ? TYPE_CYCLE_AIR : TYPE_CYCLE_GROUND;
-  const path = buildPath(buildRoadPoints(map.anchors, map.swing));
+  const path = buildPath(buildRoadPoints(map.anchors, map.swing, map.cornerR));
   const slots = map.slots
     .map((s) => {
       let cov = 0;

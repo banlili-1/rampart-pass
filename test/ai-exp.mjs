@@ -9,7 +9,7 @@ const TYPE_CYCLE_GROUND = ['arrow', 'mage', 'tesla', 'frost', 'barracks', 'artil
 const BRANCH = { arrow: 'marksman', barracks: 'paladin', mage: 'arcane', artillery: 'heavy', frost: 'glacier', tesla: 'storm', support: 'drum' };
 
 function planFor(map) {
-  const path = buildPath(buildRoadPoints(map.anchors, map.swing));
+  const path = buildPath(buildRoadPoints(map.anchors, map.swing, map.cornerR));
   return map.slots.map((s) => {
     let cov = 0;
     for (const p of path.points) { const d2=(p.x-s.x)**2+(p.y-s.y)**2; if (d2<=12.96) cov+=0.2; }
