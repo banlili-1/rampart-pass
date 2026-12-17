@@ -336,12 +336,24 @@ function pPoly(ctx, pts) {
   }
   ctx.closePath();
 }
-// 墨线描边：统一圆角线帽/拐角
+// T31 Boss 暗黑手绘粗墨开关（drawEnemy 派发 5 个 Boss 时置 true；其它敌人保持原细墨线）
+let _bossInk = false;
+// 墨线描边：统一圆角线帽/拐角。T31：Boss 进入「外重墨 + 内复线」双层手绘墨线
 function ink(ctx, col, lw) {
-  ctx.strokeStyle = col || INKD;
-  ctx.lineWidth = lw || 1.8;
+  const w = lw || 1.8;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
+  if (_bossInk) {
+    ctx.strokeStyle = '#120c08';
+    ctx.lineWidth = w * 1.32;
+    ctx.stroke();
+    ctx.strokeStyle = col || INKD;
+    ctx.lineWidth = w * 0.74;
+    ctx.stroke();
+    return;
+  }
+  ctx.strokeStyle = col || INKD;
+  ctx.lineWidth = w;
   ctx.stroke();
 }
 // 高光斑（无渐变，纯色低透明椭圆）
@@ -527,6 +539,12 @@ function _mkTile(kind) {
     for (let i = 0; i < 7; i++) { g.beginPath(); g.arc((i * 13.7) % 32, (i * 21.1) % 32, 1.2 + (i % 3) * 0.7, 0, TAU); g.fill(); }
     g.strokeStyle = D + '.3)'; g.lineWidth = 1.2;
     for (let i = 0; i < 4; i++) { const x = (i * 17.3) % 32, y = (i * 9.7) % 32; g.beginPath(); g.arc(x, y, 5, 0.2, 1.5); g.stroke(); }
+  } else if (kind === 'hatch') {
+    // T31 暗黑手绘排线：斜向粗短线（叠加在阴影侧，厚涂手绘感）
+    g.strokeStyle = D + '.5)'; g.lineWidth = 1.7;
+    for (let i = 0; i < 8; i++) { const off = i * 6 - 10; g.beginPath(); g.moveTo(off, 32); g.lineTo(off + 18, 0); g.stroke(); }
+    g.strokeStyle = L + '.14)'; g.lineWidth = 1.2;
+    for (let i = 0; i < 5; i++) { const off = i * 8 + 2; g.beginPath(); g.moveTo(off, 26); g.lineTo(off + 12, 8); g.stroke(); }
   }
   return c;
 }
@@ -8195,6 +8213,8 @@ export class Renderer {
     ctx.rotate(lean + wob);
     ctx.scale(bodyScale, bodyScale);
 
+    // T31：5 个 Boss 走暗黑手绘厚墨线（其余敌人不变）
+    _bossInk = (type === 'boss' || type === 'warlord' || type === 'titan' || type === 'idol' || type === 'idolEcho');
     if (type === 'militia') this._eMilitia(ctx, S);
     else if (type === 'scout') this._eScout(ctx, S);
     else if (type === 'swarm') this._eSwarm(ctx, S);
@@ -8215,6 +8235,7 @@ export class Renderer {
     else if (type === 'idol') this._eIdol(ctx, S);
     else if (type === 'idolEcho') this._eIdolEcho(ctx, S);
     else this._ell(ctx, 0, 0, R, R, 0, def.color, INK, 2.2);
+    _bossInk = false;
 
     // T19 通用近战挥击轨迹弧光（命中后 0.1s， priest/bat 无近战动作不画）
     if (!S.low && sinceHit < 0.1 && L > 0 && !flying) {
@@ -10636,6 +10657,7 @@ export class Renderer {
     ink(ctx, INKC, 1.8 * (2.4));
     if (!low) {
       ctx.save(); ctx.clip(); TEX(ctx, 'cloth', 0.9, -R * 0.98, -R * 0.58, R * 0.92, R * 1.14);
+      TEX(ctx, 'hatch', 0.42, -R * 0.98, -R * 0.58, R * 0.5, R * 1.14);
       ctx.strokeStyle = 'rgba(20,4,4,.65)'; ctx.lineWidth = Math.max(1.4, R * 0.045); ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(-R * 0.4, -R * 0.44); ctx.quadraticCurveTo(-R * 0.62, -R * 0.06, -R * 0.68 + cw * 0.7, R * 0.44); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(-R * 0.62, -R * 0.36); ctx.quadraticCurveTo(-R * 0.78, -R * 0.04, -R * 0.8 + cw * 0.6, R * 0.3); ctx.stroke();
@@ -10680,6 +10702,7 @@ export class Renderer {
     ink(ctx, INKC, 1.8 * (2.5));
     if (!low) {
       ctx.save(); ctx.clip(); TEX(ctx, 'metal', 0.85, -R * 0.64, -R * 0.66, R * 1.2, R * 0.84);
+      TEX(ctx, 'hatch', 0.46, -R * 0.04, -R * 0.66, R * 0.62, R * 0.84);
       // 右侧背光 + 底部暗
       ctx.fillStyle = 'rgba(16,4,4,.4)'; ctx.beginPath(); ctx.moveTo(R * 0.06, -R * 0.7); ctx.lineTo(R * 0.7, -R * 0.7); ctx.lineTo(R * 0.7, R * 0.3); ctx.lineTo(R * 0.1, R * 0.3); ctx.closePath(); ctx.fill();
       ctx.fillStyle = 'rgba(16,4,4,.34)'; ctx.beginPath(); ctx.ellipse(0, R * 0.16, R * 0.6, R * 0.12, 0, 0, TAU); ctx.fill();
@@ -10729,6 +10752,39 @@ export class Renderer {
     }
     orb(ctx, low, K + 'fistL', R * 0.0, R * 0.66, R * 0.2, '#ffb49e', '#a03a30', '#4a1410', '#1a0606', 2, 0.94);
     if (!low) { ctx.strokeStyle = 'rgba(16,4,4,.7)'; ctx.lineWidth = 1.6; for (const dx of [-0.08, 0.02, 0.1]) { ctx.beginPath(); ctx.moveTo(R * dx, R * 0.58); ctx.lineTo(R * dx, R * 0.68); ctx.stroke(); } spec(ctx, -R * 0.06, R * 0.58, R * 0.06, R * 0.03, -0.4, 0.5); }
+    // T31 参考[角盔盾卫·图鉴]：左臂残破圆木盾（铁缘铆钉 + 布补丁 + 月牙纹）
+    ctx.save();
+    ctx.translate(-R * 0.02, R * 0.38);
+    ctx.rotate(0.1);
+    pEll(ctx, 0, 0, R * 0.42, R * 0.48, 0);
+    ctx.fillStyle = F(ctx, low, K + 'shield', -R * 0.42, -R * 0.48, R * 0.42, R * 0.48, [0, '#c8a26a', 0.35, '#8f6a3c', 0.7, '#5a3c1e', 1, '#2a1a0c'], '#7a5a34');
+    ctx.fill();
+    if (!low) {
+      ctx.save(); ctx.clip();
+      TEX(ctx, 'wood', 0.9, -R * 0.44, -R * 0.5, R * 0.88, R * 1.0);
+      TEX(ctx, 'hatch', 0.5, R * 0.02, -R * 0.5, R * 0.44, R * 1.0);
+      ctx.save(); ctx.translate(R * 0.13, -R * 0.12); ctx.rotate(-0.22);
+      ctx.fillStyle = 'rgba(78,90,106,.95)'; ctx.fillRect(-R * 0.15, -R * 0.11, R * 0.3, R * 0.22);
+      ctx.strokeStyle = 'rgba(20,14,8,.9)'; ctx.lineWidth = 1.6; ctx.strokeRect(-R * 0.15, -R * 0.11, R * 0.3, R * 0.22);
+      ctx.restore();
+      ctx.restore();
+    }
+    ink(ctx, INKC, 2.6);
+    ctx.strokeStyle = '#222c3a'; ctx.lineWidth = R * 0.11; ctx.beginPath(); ctx.ellipse(0, 0, R * 0.39, R * 0.45, 0, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = '#8a98aa'; ctx.lineWidth = R * 0.05; ctx.beginPath(); ctx.ellipse(0, 0, R * 0.39, R * 0.45, 0, 0, TAU); ctx.stroke();
+    if (!low) for (let k = 0; k < 8; k++) { const a = k * TAU / 8 + 0.2; pCirc(ctx, Math.cos(a) * R * 0.39, Math.sin(a) * R * 0.45, R * 0.032); ctx.fillStyle = '#e4ecf6'; ctx.fill(); ink(ctx, '#10161f', 0.7); }
+    orb(ctx, low, K + 'shieldBoss', 0, 0, R * 0.115, '#f4f8ff', '#8a98aa', '#3a4658', '#10161f', 1.9);
+    if (!low) {
+      const mr = R * 0.1;
+      ctx.save(); ctx.translate(-R * 0.16, R * 0.16); ctx.rotate(-0.35);
+      ctx.beginPath(); ctx.arc(0, 0, mr, 0.5, Math.PI * 2 - 0.5, false);
+      ctx.arc(mr * 0.52, 0, mr * 0.86, Math.PI * 2 - 0.9, 0.9, true);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(240,224,170,.92)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(20,12,6,.7)'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
     ctx.restore();
     // 左肩甲（巨大叠片 + 金边 + 骨刺 2 + 骷髅扣）
     orb(ctx, low, K + 'paL', -R * 0.6, -R * 0.48, R * 0.26, '#ffb49e', '#c04a3c', '#5c1a16', '#1a0606', 2.2, 0.88);
@@ -10740,6 +10796,22 @@ export class Renderer {
       ctx.fillStyle = F(ctx, low, K + 'spike', -R * 0.07, -R * 0.34, R * 0.07, R * 0.06, [0, '#fffbe8', 0.5, '#e2d4b4', 1, '#8a7a5a'], '#e2d4b4');
       ctx.fill(); ink(ctx, INKC, 1.8); ctx.restore();
     }
+
+    // T31 参考[维京狂战士·图鉴]：狼皮毛领（锯齿毛簇横披肩后）
+    ctx.save();
+    for (let k = 0; k < 9; k++) {
+      const u = k / 8, fx2 = -R * 0.44 + u * R * 0.9, fy2 = -R * 0.52 + Math.sin(u * Math.PI) * R * 0.1;
+      ctx.beginPath();
+      ctx.moveTo(fx2 - R * 0.08, fy2 + R * 0.08);
+      ctx.lineTo(fx2 - R * 0.02, fy2 - R * 0.13 - (k % 2) * R * 0.04);
+      ctx.lineTo(fx2 + R * 0.05, fy2 - R * 0.05);
+      ctx.lineTo(fx2 + R * 0.09, fy2 + R * 0.07);
+      ctx.quadraticCurveTo(fx2, fy2 + R * 0.13, fx2 - R * 0.08, fy2 + R * 0.08);
+      ctx.closePath();
+      ctx.fillStyle = F(ctx, low, K + 'fur' + k, fx2 - R * 0.08, fy2 - R * 0.17, fx2 + R * 0.09, fy2 + R * 0.13, k % 2 ? [0, '#8a7a5e', 0.5, '#5c4c36', 1, '#2a2014'] : [0, '#b0a080', 0.5, '#7a6848', 1, '#3a2c1a'], '#6a5a40');
+      ctx.fill(); ink(ctx, INKC, 1.5);
+    }
+    ctx.restore();
 
     // 头部（骨角盔：深钢顶 + 双巨角 + 金冠带 + 面甲内 FACE_SPEC.warlord）
     const hx = R * 0.04, hy = -R * 0.8;
@@ -10764,6 +10836,11 @@ export class Renderer {
     ctx.fillStyle = F(ctx, low, K + 'facein', hx - R * 0.16, hy - R * 0.14, hx + R * 0.22, hy + R * 0.26, [0, '#5c2a26', 0.5, '#331412', 1, '#140606'], '#331412');
     ctx.fill(); ink(ctx, INKC, 1.6);
     this._drawFace(ctx, hx + R * 0.04, hy + R * 0.08, R * 0.2, S, FACE_SPEC.warlord);
+    // T31 参考[角盔盾卫]：鼻梁护铁（眉心至唇上，铁钉 1）
+    pRr(ctx, hx + R * 0.08, hy - R * 0.02, R * 0.06, R * 0.15, R * 0.022);
+    ctx.fillStyle = F(ctx, low, K + 'nasal', hx + R * 0.07, hy - R * 0.02, hx + R * 0.16, hy + R * 0.14, [0, '#eef4fc', 0.4, '#8a98aa', 0.8, '#3e4a5e', 1, '#141c2a'], '#8896aa');
+    ctx.fill(); ink(ctx, INKC, 1.7);
+    if (!low) { pCirc(ctx, hx + R * 0.11, hy + R * 0.05, R * 0.016); ctx.fillStyle = '#ffe08a'; ctx.fill(); }
     // 金冠带（额）+ 尖齿 3 + 护颊
     ctx.beginPath(); ctx.moveTo(hx - R * 0.26, hy - R * 0.1); ctx.quadraticCurveTo(hx, hy - R * 0.26, hx + R * 0.28, hy - R * 0.1);
     ctx.strokeStyle = '#3a2408'; ctx.lineWidth = Math.max(1.8, R * 0.1); ctx.lineCap = 'round'; ctx.stroke();
@@ -10829,6 +10906,7 @@ export class Renderer {
     if (!low) {
       ctx.save(); ctx.clip();
       TEX(ctx, 'metal', 0.9, R * 0.4, -R * 0.56, R * 0.92, R * 0.94);
+      TEX(ctx, 'hatch', 0.4, R * 0.84, -R * 0.5, R * 0.44, R * 0.8);
       // 刃口白亮带（外弧）
       ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = R * 0.075;
       ctx.beginPath(); ctx.moveTo(R * 1.26, -R * 0.5); ctx.quadraticCurveTo(R * 1.14, -R * 0.24, R * 1.28, -R * 0.12); ctx.stroke();
@@ -10881,6 +10959,36 @@ export class Renderer {
     const slam = S.sinceHit < 0.28 ? Math.sin((1 - S.sinceHit / 0.28) * Math.PI * 0.5) : 0;
     ctx.save();
     ctx.translate(0, Math.abs(Math.sin(ph)) * -R * 0.03 * mo);
+
+    // T31 参考[骨龙·图鉴]：背后残破黑曜岩翼（破膜 + 翼骨 + 余烬脉）
+    for (const sgn of [-1, 1]) {
+      ctx.save();
+      ctx.translate(sgn * R * 0.42, -R * 0.5);
+      ctx.rotate(sgn * 0.42);
+      ctx.beginPath();
+      ctx.moveTo(0, R * 0.06);
+      ctx.quadraticCurveTo(sgn * R * 0.34, -R * 0.24, sgn * R * 0.78, -R * 0.32);
+      ctx.lineTo(sgn * R * 0.68, -R * 0.08);
+      ctx.lineTo(sgn * R * 0.86, R * 0.04);
+      ctx.lineTo(sgn * R * 0.56, R * 0.12);
+      ctx.lineTo(sgn * R * 0.66, R * 0.3);
+      ctx.lineTo(sgn * R * 0.36, R * 0.2);
+      ctx.lineTo(sgn * R * 0.3, R * 0.4);
+      ctx.lineTo(sgn * R * 0.1, R * 0.22);
+      ctx.closePath();
+      ctx.fillStyle = F(ctx, low, K + 'wing' + sgn, 0, -R * 0.36, sgn * R * 0.86, R * 0.4, [0, '#4a2e24', 0.45, '#2a1612', 0.82, '#140a08', 1, '#080403'], '#2a1612');
+      ctx.fill();
+      ink(ctx, INKC, 2.1);
+      if (!low) {
+        ctx.save(); ctx.clip();
+        TEX(ctx, 'hatch', 0.5, sgn < 0 ? sgn * R * 0.9 : 0, -R * 0.4, R * 0.9, R * 0.84);
+        ctx.strokeStyle = 'rgba(255,150,60,' + Math.min(1, 0.45 + heat * 0.35).toFixed(2) + ')'; ctx.lineWidth = Math.max(1.2, R * 0.035); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(0, R * 0.04); ctx.quadraticCurveTo(sgn * R * 0.3, -R * 0.16, sgn * R * 0.74, -R * 0.28); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(sgn * R * 0.18, R * 0.02); ctx.lineTo(sgn * R * 0.6, R * 0.08); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
 
     // 背部黑曜岩尖刺（后层）
     for (const [sx, sy, sw2, ang] of [[-R * 0.52, -R * 0.62, 0.2, -0.42], [-R * 0.26, -R * 0.78, 0.17, -0.2], [R * 0.02, -R * 0.86, 0.16, 0], [R * 0.3, -R * 0.78, 0.17, 0.2], [R * 0.54, -R * 0.64, 0.19, 0.4]]) {
@@ -10964,6 +11072,7 @@ export class Renderer {
     if (!low) {
       ctx.save(); ctx.clip();
       TEX(ctx, 'rock', 1, -R * 0.84, -R * 0.8, R * 1.66, R * 1.3);
+      TEX(ctx, 'hatch', 0.5, -R * 0.06, -R * 0.8, R * 0.9, R * 1.3);
       // 切面明暗
       ctx.fillStyle = 'rgba(255,206,166,.26)';
       pPoly(ctx, [-R * 0.6, -R * 0.58, -R * 0.1, -R * 0.74, -R * 0.18, -R * 0.3, -R * 0.56, -R * 0.16, -R * 0.74, -R * 0.3]); ctx.fill();
@@ -11024,21 +11133,31 @@ export class Renderer {
       pCirc(ctx, 0, 0, coreR);
       ink(ctx, '#2a0c06', 1.8);
     ctx.restore();
-    // 锁住熔核的黑曜甲爪（4 片楔石压在核心四周）
-    for (let k = 0; k < 4; k++) {
-      const a = k * TAU / 4 + 0.78;
-      ctx.save(); ctx.translate(coreX + Math.cos(a) * coreR * 1.06, coreY + Math.sin(a) * coreR * 1.06); ctx.rotate(a + 1.57);
-      ctx.beginPath(); ctx.moveTo(-R * 0.1, -R * 0.06); ctx.lineTo(R * 0.1, -R * 0.06); ctx.lineTo(R * 0.02, R * 0.16); ctx.lineTo(-R * 0.02, R * 0.16); ctx.closePath();
-      ctx.fillStyle = F(ctx, low, K + 'clasp' + k, -R * 0.1, -R * 0.06, R * 0.1, R * 0.16, [0, '#c99a80', 0.5, '#5e3e30', 1, '#20120c'], '#5e3e30');
-      ctx.fill(); ink(ctx, INKC, 1.6); ctx.restore();
+    // T31 参考[骨龙胸腔·图鉴]：骨色岩肋环抱熔核（5 道弯肋，肋隙透出熔光）
+    for (let k = 0; k < 5; k++) {
+      const a0 = k * TAU / 5 + 0.2, a1 = a0 + 0.92;
+      ctx.strokeStyle = INKC; ctx.lineWidth = R * 0.15; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(coreX, coreY, coreR * 1.24, a0, a1); ctx.stroke();
+      ctx.strokeStyle = low ? '#8a6a52' : '#c09a78'; ctx.lineWidth = R * 0.088;
+      ctx.beginPath(); ctx.arc(coreX, coreY, coreR * 1.24, a0, a1); ctx.stroke();
+      if (!low) {
+        ctx.strokeStyle = 'rgba(255,214,160,.5)'; ctx.lineWidth = R * 0.028;
+        ctx.beginPath(); ctx.arc(coreX, coreY, coreR * 1.24, a0 + 0.1, a1 - 0.1); ctx.stroke();
+      }
     }
 
     // 头（黑曜岩颅 + 熔眼 + 裂口熔光 + 角状石棱）
     const hx = R * 0.04, hy = -R * 0.8;
+    // T31 参考[骨龙头冠·图鉴]：后掠弯角（根粗尖细）
     for (const sgn of [-1, 1]) {
-      ctx.beginPath(); ctx.moveTo(hx + sgn * R * 0.18, hy - R * 0.14); ctx.lineTo(hx + sgn * R * 0.34, hy - R * 0.44); ctx.lineTo(hx + sgn * R * 0.1, hy - R * 0.26); ctx.closePath();
-      ctx.fillStyle = F(ctx, low, K + 'horn' + sgn, hx + sgn * R * 0.34, hy - R * 0.44, hx + sgn * R * 0.1, hy - R * 0.14, sgn < 0 ? [0, '#d9a488', 0.4, '#7a5240', 1, '#2a1810'] : [0, '#9a6e56', 0.4, '#4a2e22', 1, '#1a0e0a'], sgn < 0 ? '#7a5240' : '#4a2e22');
-      ctx.fill(); ink(ctx, INKC, 2);
+      ctx.beginPath();
+      ctx.moveTo(hx + sgn * R * 0.16, hy - R * 0.12);
+      ctx.quadraticCurveTo(hx + sgn * R * 0.52, hy - R * 0.26, hx + sgn * R * 0.5, hy - R * 0.62);
+      ctx.quadraticCurveTo(hx + sgn * R * 0.3, hy - R * 0.4, hx + sgn * R * 0.08, hy - R * 0.26);
+      ctx.closePath();
+      ctx.fillStyle = F(ctx, low, K + 'horn' + sgn, hx + sgn * R * 0.5, hy - R * 0.62, hx + sgn * R * 0.1, hy - R * 0.14, sgn < 0 ? [0, '#d9a488', 0.4, '#7a5240', 1, '#2a1810'] : [0, '#9a6e56', 0.4, '#4a2e22', 1, '#1a0e0a'], sgn < 0 ? '#7a5240' : '#4a2e22');
+      ctx.fill(); ink(ctx, INKC, 2.1);
+      if (!low) { ctx.strokeStyle = 'rgba(30,16,10,.5)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(hx + sgn * R * 0.28, hy - R * 0.22); ctx.lineTo(hx + sgn * R * 0.32, hy - R * 0.3); ctx.stroke(); }
     }
     ctx.beginPath();
     ctx.moveTo(hx - R * 0.26, hy + R * 0.08);
@@ -11578,6 +11697,7 @@ export class Renderer {
     if (!low) {
       ctx.save(); ctx.clip();
       TEX(ctx, 'brick', 0.9, -R * 0.52, R * 0.04, R * 1.04, R * 0.68);
+      TEX(ctx, 'hatch', 0.48, R * 0.06, R * 0.04, R * 0.48, R * 0.68);
       // 右侧背光 + 底暗
       ctx.fillStyle = 'rgba(12,18,8,.38)'; ctx.beginPath(); ctx.moveTo(R * 0.12, R * 0.04); ctx.lineTo(R * 0.56, R * 0.04); ctx.lineTo(R * 0.56, R * 0.72); ctx.lineTo(R * 0.16, R * 0.72); ctx.closePath(); ctx.fill();
       ctx.fillStyle = 'rgba(12,18,8,.34)'; ctx.fillRect(-R * 0.56, R * 0.56, R * 1.1, R * 0.14);
@@ -11645,6 +11765,13 @@ export class Renderer {
       for (let k = 0; k < 2; k++) { const a0 = t * 1.6 + k * Math.PI + S.id; ctx.beginPath(); ctx.arc(nx, ny, R * 0.08, a0, a0 + 1.4); ctx.stroke(); }
       pCirc(ctx, nx - R * 0.04, ny - R * 0.05, R * 0.035); ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fill();
     }
+    // T31 参考[牢笼灯幽灵·图鉴]：龛口铁栅（4 竖栅 + 上下铁箍，缚魂核罩成提灯笼）
+    ctx.strokeStyle = 'rgba(14,20,10,.92)'; ctx.lineWidth = Math.max(1.8, R * 0.045); ctx.lineCap = 'round';
+    for (const bx of [-0.13, -0.045, 0.045, 0.13]) {
+      ctx.beginPath(); ctx.moveTo(nx + R * bx, ny + R * 0.24); ctx.lineTo(nx + R * bx, ny - R * 0.15); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(nx - R * 0.2, ny - R * 0.02); ctx.quadraticCurveTo(nx, ny - R * 0.08, nx + R * 0.2, ny - R * 0.02); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(nx - R * 0.2, ny + R * 0.14); ctx.quadraticCurveTo(nx, ny + R * 0.2, nx + R * 0.2, ny + R * 0.14); ctx.stroke();
     // 锁链（4 条自龛缘拉向四角锚点；静中微颤）
     const chain = (x0, y0, x1, y1) => {
       const n = 5;
@@ -11667,6 +11794,44 @@ export class Renderer {
 
     // 上段头块（骨面具巨石：宽额巨脸 + 绿眼 + 獠牙口 + 裂纹；cryK 张口增辉）
     const hy = -R * 0.34;
+    // T31 参考[鹿角骨面图腾·图鉴]：头顶枯木鹿角（主干 + 内外分叉）与角挂绿魂提灯
+    ctx.save();
+    for (const sgn of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(sgn * R * 0.24, hy - R * 0.34);
+      ctx.quadraticCurveTo(sgn * R * 0.46, hy - R * 0.52, sgn * R * 0.48, hy - R * 0.8);
+      ctx.strokeStyle = INKC; ctx.lineWidth = R * 0.115; ctx.lineCap = 'round'; ctx.stroke();
+      ctx.strokeStyle = low ? '#b8a480' : '#cdb98c'; ctx.lineWidth = R * 0.07; ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(sgn * R * 0.42, hy - R * 0.56);
+      ctx.quadraticCurveTo(sgn * R * 0.62, hy - R * 0.6, sgn * R * 0.68, hy - R * 0.76);
+      ctx.strokeStyle = INKC; ctx.lineWidth = R * 0.095; ctx.lineCap = 'round'; ctx.stroke();
+      ctx.strokeStyle = low ? '#b8a480' : '#cdb98c'; ctx.lineWidth = R * 0.055; ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(sgn * R * 0.32, hy - R * 0.46);
+      ctx.quadraticCurveTo(sgn * R * 0.2, hy - R * 0.6, sgn * R * 0.22, hy - R * 0.76);
+      ctx.strokeStyle = INKC; ctx.lineWidth = R * 0.09; ctx.lineCap = 'round'; ctx.stroke();
+      ctx.strokeStyle = low ? '#b8a480' : '#cdb98c'; ctx.lineWidth = R * 0.05; ctx.stroke();
+      if (!low) {
+        ctx.strokeStyle = 'rgba(30,24,12,.55)'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(sgn * R * 0.36, hy - R * 0.5); ctx.lineTo(sgn * R * 0.4, hy - R * 0.56); ctx.stroke();
+      }
+    }
+    if (!low) {
+      for (const [lx, ly] of [[-0.66, -0.74], [0.64, -0.72]]) {
+        const sw2 = Math.sin(t * 2 + lx * 5 + S.id) * 0.12;
+        ctx.save(); ctx.translate(R * lx, hy + R * ly); ctx.rotate(sw2);
+        ctx.strokeStyle = '#2a2014'; ctx.lineWidth = Math.max(1.4, R * 0.028); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, R * 0.1); ctx.stroke();
+        this._glowAt(ctx, '#8fe08a', 0, R * 0.19, R * 0.3, 0.5 + 0.2 * heat);
+        pRr(ctx, -R * 0.08, R * 0.1, R * 0.16, R * 0.19, R * 0.035);
+        ctx.fillStyle = '#241a10'; ctx.fill(); ink(ctx, '#120c08', 1.5);
+        pRr(ctx, -R * 0.052, R * 0.135, R * 0.104, R * 0.12, R * 0.025);
+        ctx.fillStyle = 'rgba(200,255,176,' + Math.min(1, 0.72 + 0.25 * heat).toFixed(2) + ')'; ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
     ctx.beginPath();
     ctx.moveTo(-R * 0.54, hy + R * 0.34);
     ctx.quadraticCurveTo(-R * 0.6, hy - R * 0.1, -R * 0.46, hy - R * 0.34);
@@ -11681,6 +11846,7 @@ export class Renderer {
     if (!low) {
       ctx.save(); ctx.clip();
       TEX(ctx, 'rock', 1, -R * 0.6, hy - R * 0.52, R * 1.2, R * 0.96);
+      TEX(ctx, 'hatch', 0.48, R * 0.14, hy - R * 0.52, R * 0.46, R * 0.96);
       // 右侧背光 + 左上受光
       ctx.fillStyle = 'rgba(10,16,8,.4)'; ctx.beginPath(); ctx.moveTo(R * 0.16, hy - R * 0.6); ctx.lineTo(R * 0.7, hy - R * 0.6); ctx.lineTo(R * 0.7, hy + R * 0.5); ctx.lineTo(R * 0.2, hy + R * 0.5); ctx.closePath(); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,236,.3)'; ctx.beginPath(); ctx.ellipse(-R * 0.3, hy - R * 0.24, R * 0.2, R * 0.1, -0.3, 0, TAU); ctx.fill();
@@ -11842,6 +12008,20 @@ export class Renderer {
     ctx.save();
     ctx.translate(R * 0.02, my);
     ctx.rotate(-0.09 + Math.sin(t * 1.7 + S.id) * 0.03 * mo);
+    // T31 参考[鹿角图腾残片]：面具左上的残断鹿角（仅余一叉，断口焦黑）
+    ctx.save();
+    ctx.rotate(-0.16);
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.26, -R * 0.24);
+    ctx.quadraticCurveTo(-R * 0.46, -R * 0.44, -R * 0.42, -R * 0.74);
+    ctx.strokeStyle = INKC; ctx.lineWidth = R * 0.1; ctx.lineCap = 'round'; ctx.stroke();
+    ctx.strokeStyle = low ? '#b8a480' : '#c8b488'; ctx.lineWidth = R * 0.06; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.4, -R * 0.48);
+    ctx.quadraticCurveTo(-R * 0.56, -R * 0.54, -R * 0.62, -R * 0.66);
+    ctx.strokeStyle = INKC; ctx.lineWidth = R * 0.08; ctx.lineCap = 'round'; ctx.stroke();
+    ctx.strokeStyle = low ? '#b8a480' : '#c8b488'; ctx.lineWidth = R * 0.045; ctx.stroke();
+    ctx.restore();
     // 面具石（不规则：右上缺角）
     ctx.beginPath();
     ctx.moveTo(-R * 0.46, R * 0.28);
@@ -11855,6 +12035,7 @@ export class Renderer {
     ink(ctx, INKC, 1.8 * (2.5));
     if (!low) {
       ctx.save(); ctx.clip(); TEX(ctx, 'rock', 1, -R * 0.5, -R * 0.44, R * 1.0, R * 0.88);
+      TEX(ctx, 'hatch', 0.48, R * 0.06, -R * 0.44, R * 0.46, R * 0.88);
       ctx.fillStyle = 'rgba(10,16,8,.4)'; ctx.beginPath(); ctx.moveTo(R * 0.14, -R * 0.48); ctx.lineTo(R * 0.56, -R * 0.48); ctx.lineTo(R * 0.56, R * 0.48); ctx.lineTo(R * 0.18, R * 0.48); ctx.closePath(); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,236,.28)'; ctx.beginPath(); ctx.ellipse(-R * 0.26, -R * 0.2, R * 0.16, R * 0.08, -0.3, 0, TAU); ctx.fill();
       ctx.fillStyle = 'rgba(100,138,62,.8)'; ctx.beginPath(); ctx.ellipse(-R * 0.2, -R * 0.36, R * 0.18, R * 0.06, -0.1, 0, TAU); ctx.fill();
@@ -11904,6 +12085,21 @@ export class Renderer {
         ctx.strokeStyle = 'rgba(126,224,126,.55)'; ctx.lineWidth = Math.max(1.6, R * 0.05); ctx.lineCap = 'round'; ctx.stroke();
         ctx.strokeStyle = 'rgba(230,255,220,.8)'; ctx.lineWidth = Math.max(0.8, R * 0.022); ctx.stroke();
       }
+    }
+
+    // T31 参考[牢笼灯幽灵·图鉴]：飘浮的残破魂灯（断笼 + 绿焰，随飘起伏）
+    if (!low) {
+      const cy2 = -R * 0.16 + Math.sin(t * 2.1 + 1.4 + S.id) * R * 0.06;
+      ctx.save(); ctx.translate(R * 0.54, cy2); ctx.rotate(Math.sin(t * 1.3 + S.id) * 0.12);
+      ctx.beginPath(); ctx.arc(0, -R * 0.2, R * 0.07, Math.PI, 0); ctx.strokeStyle = INKC; ctx.lineWidth = R * 0.035; ctx.stroke();
+      pRr(ctx, -R * 0.1, -R * 0.14, R * 0.2, R * 0.24, R * 0.05);
+      ctx.fillStyle = 'rgba(10,16,10,.92)'; ctx.fill(); ink(ctx, INKC, 1.8);
+      this._glowAt(ctx, '#8fe08a', 0, -R * 0.02, R * 0.34, 0.55);
+      pEll(ctx, 0, -R * 0.01, R * 0.058, R * 0.085, 0, 0, 0); ctx.fillStyle = '#c8ffb0'; ctx.fill();
+      pEll(ctx, 0, -R * 0.03, R * 0.03, R * 0.045, 0, 0, 0); ctx.fillStyle = '#f0ffe8'; ctx.fill();
+      ctx.strokeStyle = INKC; ctx.lineWidth = Math.max(1.2, R * 0.022);
+      for (const bx of [-0.05, 0, 0.05]) { ctx.beginPath(); ctx.moveTo(R * bx, -R * 0.14); ctx.lineTo(R * bx, R * 0.1); ctx.stroke(); }
+      ctx.restore();
     }
 
     // 浮空碎石（3 块：绕体缓浮，带绿纹）
@@ -12007,6 +12203,7 @@ export class Renderer {
     if (!low) {
       ctx.save(); ctx.clip();
       TEX(ctx, 'rock', 1, -R * 0.8, -R * 0.7, R * 1.56, R * 1.2);
+      TEX(ctx, 'hatch', 0.55, -R * 0.02, -R * 0.7, R * 0.78, R * 1.2);
       // 右侧背光 + 底部暗
       ctx.fillStyle = 'rgba(16,8,4,.4)'; ctx.beginPath(); ctx.moveTo(R * 0.1, -R * 0.74); ctx.lineTo(R * 0.84, -R * 0.74); ctx.lineTo(R * 0.84, R * 0.5); ctx.lineTo(R * 0.16, R * 0.5); ctx.closePath(); ctx.fill();
       ctx.fillStyle = 'rgba(16,8,4,.36)'; ctx.beginPath(); ctx.ellipse(0, R * 0.4, R * 0.66, R * 0.14, 0, 0, TAU); ctx.fill();
@@ -12048,8 +12245,26 @@ export class Renderer {
       for (const [px, py] of [[-0.42, -0.34], [-0.26, -0.16], [-0.16, 0.02], [0.4, -0.36], [0.26, -0.16], [0.2, 0.02]]) { pCirc(ctx, R * px, R * py, R * 0.035); ctx.fillStyle = '#ffe08a'; ctx.fill(); ink(ctx, '#3a2408', 0.7); }
       ctx.strokeStyle = 'rgba(255,250,224,.7)'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-R * 0.46, -R * 0.4); ctx.quadraticCurveTo(-R * 0.3, -R * 0.24, -R * 0.1, -R * 0.08); ctx.stroke();
     }
-    // 中央扣环（双铁带交汇：金圆扣 + 红宝石）
-    orb(ctx, low, K + 'clasp', 0, R * 0.0, R * 0.11, '#fff8d0', '#e2b552', '#8a5a14', '#3a2408', 1.9);
+    // T31 参考[钟楼石巨人·图鉴]：胸口大圆石盘（刻度 12 点 + 裂纹指针，扣环作盘芯）
+    ctx.save();
+    ctx.translate(0, R * 0.02);
+    pCirc(ctx, 0, 0, R * 0.24);
+    ctx.fillStyle = F(ctx, low, K + 'dial', -R * 0.24, -R * 0.24, R * 0.24, R * 0.24, [0, '#d8cfae', 0.4, '#9a8f6a', 0.8, '#4a4130', 1, '#201b12'], '#6a6048');
+    ctx.fill(); ink(ctx, INKC, 2.3);
+    if (!low) {
+      ctx.save(); pCirc(ctx, 0, 0, R * 0.24); ctx.clip();
+      TEX(ctx, 'hatch', 0.7, -R * 0.26, -R * 0.26, R * 0.52, R * 0.52);
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(30,22,12,.85)'; ctx.lineWidth = Math.max(1.4, R * 0.03); ctx.lineCap = 'round';
+      for (let k = 0; k < 12; k++) { const a = k * TAU / 12; ctx.beginPath(); ctx.moveTo(Math.cos(a) * R * 0.165, Math.sin(a) * R * 0.165); ctx.lineTo(Math.cos(a) * R * 0.205, Math.sin(a) * R * 0.205); ctx.stroke(); }
+      ctx.strokeStyle = '#ff5a3a'; ctx.lineWidth = Math.max(1.6, R * 0.038);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R * 0.11, -R * 0.12); ctx.moveTo(0, 0); ctx.lineTo(-R * 0.08, R * 0.13); ctx.stroke();
+      ctx.strokeStyle = 'rgba(16,10,6,.75)'; ctx.lineWidth = Math.max(1, R * 0.026);
+      ctx.beginPath(); ctx.moveTo(R * 0.18, R * 0.05); ctx.lineTo(R * 0.1, R * 0.13); ctx.stroke();
+    }
+    ctx.restore();
+    // 中央扣环（双铁带交汇 · 盘芯：金圆扣 + 红宝石）
+    orb(ctx, low, K + 'clasp', 0, R * 0.0, R * 0.1, '#fff8d0', '#e2b552', '#8a5a14', '#3a2408', 1.9);
     if (!low) { pCirc(ctx, 0, 0, R * 0.05); ctx.fillStyle = '#c0392b'; ctx.fill(); ink(ctx, '#3a0c0a', 1); spec(ctx, -R * 0.02, -R * 0.02, R * 0.018, R * 0.012, -0.5, 0.9); }
     // 肩部铁扣环（左肩）
     pRr(ctx, -R * 0.56, -R * 0.48, R * 0.2, R * 0.09, R * 0.035);
@@ -12068,16 +12283,26 @@ export class Renderer {
 
     // 头（低陷宽颌：岩肤球面 + 厚眉脊 + 獠牙 + FACE_SPEC.boss + 铁颌甲）
     const hx = R * 0.06, hy = -R * 0.62;
-    // 耳/角状石突
+    // T31 参考[角盔兽人·图鉴]：弯曲石角（根粗尖细 + 环纹）
     for (const sgn of [-1, 1]) {
-      ctx.beginPath(); ctx.moveTo(hx + sgn * R * 0.2, hy - R * 0.04); ctx.lineTo(hx + sgn * R * 0.38, hy - R * 0.2); ctx.lineTo(hx + sgn * R * 0.24, hy + R * 0.08); ctx.closePath();
-      ctx.fillStyle = F(ctx, low, K + 'ear' + sgn, hx + sgn * R * 0.38, hy - R * 0.2, hx + sgn * R * 0.2, hy - R * 0.04, sgn < 0 ? [0, '#f0c0a0', 0.5, '#a8705a', 1, '#4e2e24'] : [0, '#a8705a', 0.5, '#6a4034', 1, '#2a1610'], '#8a5a48');
-      ctx.fill(); ink(ctx, INKC, 2);
+      ctx.beginPath();
+      ctx.moveTo(hx + sgn * R * 0.14, hy - R * 0.04);
+      ctx.quadraticCurveTo(hx + sgn * R * 0.52, hy - R * 0.08, hx + sgn * R * 0.52, hy - R * 0.42);
+      ctx.quadraticCurveTo(hx + sgn * R * 0.42, hy - R * 0.24, hx + sgn * R * 0.26, hy + R * 0.1);
+      ctx.closePath();
+      ctx.fillStyle = F(ctx, low, K + 'ear' + sgn, hx + sgn * R * 0.52, hy - R * 0.42, hx + sgn * R * 0.14, hy + R * 0.1, sgn < 0 ? [0, '#f6cba8', 0.45, '#c08a70', 0.8, '#7a5240', 1, '#3a221a'] : [0, '#b07a62', 0.45, '#6a4034', 0.8, '#3a221a', 1, '#1c0e0a'], '#8a5a48');
+      ctx.fill(); ink(ctx, INKC, 2.1);
+      if (!low) {
+        ctx.strokeStyle = 'rgba(30,16,10,.55)'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(hx + sgn * R * 0.3, hy - R * 0.1); ctx.lineTo(hx + sgn * R * 0.33, hy - R * 0.16); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(hx + sgn * R * 0.39, hy - R * 0.24); ctx.lineTo(hx + sgn * R * 0.41, hy - R * 0.3); ctx.stroke();
+      }
     }
     orb(ctx, low, K + 'head', hx, hy, R * 0.31, '#f8cdae', '#b47a64', '#573326', INKC, 2.4, 1.02);
     if (!low) {
       ctx.save(); ctx.beginPath(); ctx.ellipse(hx, hy, R * 0.31, R * 0.32, 0, 0, TAU); ctx.clip();
       TEX(ctx, 'rock', 1, hx - R * 0.34, hy - R * 0.34, R * 0.68, R * 0.68);
+      TEX(ctx, 'hatch', 0.55, hx - R * 0.34, hy - R * 0.34, R * 0.42, R * 0.68);
       ctx.fillStyle = 'rgba(16,8,4,.4)'; ctx.beginPath(); ctx.ellipse(hx - R * 0.1, hy + R * 0.06, R * 0.24, R * 0.3, 0.2, 0, TAU); ctx.fill();
       ctx.fillStyle = 'rgba(255,250,236,.3)'; ctx.beginPath(); ctx.ellipse(hx + R * 0.08, hy - R * 0.2, R * 0.12, R * 0.06, -0.4, 0, TAU); ctx.fill();
       ctx.restore();
@@ -12088,6 +12313,20 @@ export class Renderer {
       ctx.strokeStyle = '#c08a70'; ctx.lineWidth = Math.max(1.6, R * 0.06); ctx.stroke();
     }
     this._drawFace(ctx, hx + R * 0.03, hy + R * 0.03, R * 0.27, S, FACE_SPEC.boss);
+    // T31 参考[铆钉铁盔·兽人]：额顶铆钉铁箍（压眉铁带 + 中脊 + 金钉）
+    ctx.beginPath();
+    ctx.moveTo(hx - R * 0.27, hy - R * 0.1);
+    ctx.quadraticCurveTo(hx, hy - R * 0.34, hx + R * 0.29, hy - R * 0.08);
+    ctx.lineTo(hx + R * 0.26, hy + R * 0.03);
+    ctx.quadraticCurveTo(hx, hy - R * 0.19, hx - R * 0.24, hy + R * 0.03);
+    ctx.closePath();
+    ctx.fillStyle = F(ctx, low, K + 'helmBand', hx - R * 0.3, hy - R * 0.34, hx + R * 0.3, hy + R * 0.04, [0, '#eef4fc', 0.35, '#8a98aa', 0.75, '#44506a', 1, '#181e2c'], '#7a8898');
+    ctx.fill(); ink(ctx, INKC, 2.1);
+    if (!low) {
+      for (const dx of [-0.18, -0.06, 0.08, 0.2]) { pCirc(ctx, hx + R * dx, hy - R * (0.22 - Math.abs(dx) * 0.24), R * 0.027); ctx.fillStyle = '#ffe08a'; ctx.fill(); ink(ctx, '#2a1a08', 0.6); }
+      ctx.strokeStyle = 'rgba(255,244,214,.6)'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(hx - R * 0.22, hy - R * 0.12); ctx.quadraticCurveTo(hx, hy - R * 0.3, hx + R * 0.22, hy - R * 0.11); ctx.stroke();
+    }
     // 下颌铁甲（U 形护颌 + 金钉）+ 上獠牙 2
     ctx.beginPath();
     ctx.moveTo(hx - R * 0.22, hy + R * 0.16); ctx.quadraticCurveTo(hx - R * 0.06, hy + R * 0.34, hx + R * 0.18, hy + R * 0.24);
@@ -12109,6 +12348,7 @@ export class Renderer {
     if (!low) {
       ctx.save(); ctx.beginPath(); ctx.ellipse(R * 0.6, -R * 0.42, R * 0.3, R * 0.27, 0, 0, TAU); ctx.clip();
       TEX(ctx, 'rock', 1, R * 0.28, -R * 0.7, R * 0.64, R * 0.56);
+      TEX(ctx, 'hatch', 0.55, R * 0.44, -R * 0.7, R * 0.5, R * 0.56);
       ctx.fillStyle = 'rgba(16,8,4,.4)'; ctx.beginPath(); ctx.moveTo(R * 0.68, -R * 0.72); ctx.lineTo(R * 0.94, -R * 0.72); ctx.lineTo(R * 0.94, -R * 0.1); ctx.lineTo(R * 0.72, -R * 0.1); ctx.closePath(); ctx.fill();
       spec(ctx, R * 0.5, -R * 0.54, R * 0.1, R * 0.05, -0.4, 0.5);
       ctx.restore();

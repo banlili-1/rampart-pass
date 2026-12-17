@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>《隘口守卫》Boss 美术升级方案</title>
+<style>
+  :root{
+    --bg:#14110e; --panel:#1e1a16; --panel2:#262019; --line:#3a3128;
+    --gold:#e8b84b; --gold-lt:#ffdf9a; --gold-dim:#8a6d2c;
+    --ink:#0d0b09; --text:#e8ddd0; --muted:#9c8f7f;
+    --old:#7fa8c8; --new:#e8b84b;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    line-height:1.6;font-size:14px}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 26px}
+  header.hero{position:relative;overflow:hidden;padding:52px 0 40px;
+    background:radial-gradient(1100px 380px at 50% -10%,#3a2c1c 0%,#211a13 55%,#14110e 100%);
+    border-bottom:1px solid var(--line)}
+  .kicker{color:var(--gold);letter-spacing:.3em;font-size:11px;font-weight:700}
+  h1{font-size:34px;line-height:1.25;margin:12px 0 6px;color:#fff5e2;letter-spacing:.02em}
+  .sub{color:var(--muted);font-size:14px}
+  .badges{margin-top:18px;display:flex;gap:9px;flex-wrap:wrap}
+  .badge{border:1px solid var(--line);background:#241d17;border-radius:4px;
+    padding:5px 11px;font-size:11.5px;color:var(--muted)}
+  .badge b{color:var(--gold-lt);font-weight:600}
+  section{padding:40px 0 6px}
+  .sec-h{display:flex;align-items:baseline;gap:12px;margin-bottom:20px}
+  .sec-no{font:700 12px/1 ui-monospace,Consolas,monospace;color:var(--gold);
+    border:1px solid var(--gold-dim);border-radius:3px;padding:6px 8px}
+  h2{font-size:22px;margin:0;color:#fff2dc}
+  .sec-sub{color:var(--muted);font-size:12px;margin-left:auto}
+
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+  .cmp-card{background:var(--panel);border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .cmp-h{display:flex;align-items:center;gap:9px;padding:10px 14px;background:#241d17;border-bottom:1px solid var(--line)}
+  .dot{width:9px;height:9px;border-radius:50%}
+  .cmp-h b{font-size:13.5px;color:#fff1d8}
+  .cmp-h .tag{margin-left:auto;font:10px ui-monospace,monospace;color:var(--muted)}
+  .stage{background:#100e0c;position:relative}
+  .stage canvas{display:block;width:100%;height:auto}
+  .desc{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  .desc div{font-size:12.5px;color:#cbbcaa;border-left:2px solid var(--line);padding-left:11px}
+  .desc .a b{color:var(--old)} .desc .b b{color:var(--new)}
+
+  .boss-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  .boss{background:var(--panel);border:1px solid var(--line);border-radius:7px;
+    padding:14px 16px;display:flex;gap:14px;align-items:center}
+  .boss .av{width:88px;height:88px;flex:none;border-radius:5px;overflow:hidden;background:#100e0c;border:1px solid #322a20}
+  .boss .av canvas{display:block;width:100%;height:100%}
+  .boss h3{margin:0 0 5px;font-size:15px;color:#fff1d8}
+  .boss .en{font:10px ui-monospace,monospace;color:var(--gold-dim);letter-spacing:.1em}
+  .boss p{margin:6px 0 0;font-size:12px;color:#cbbcaa;line-height:1.5}
+  .boss p b{color:var(--gold-lt);font-weight:600}
+
+  table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:4px}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--gold);font-weight:600;font-size:11.5px;letter-spacing:.05em;background:#231d17}
+  tr:last-child td{border-bottom:none}
+  td code{font:11.5px ui-monospace,monospace;color:var(--gold-lt)}
+
+  .foot{padding:22px 0 60px;color:var(--muted);font-size:12px;text-align:center;border-top:1px solid var(--line);margin-top:30px}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">ART UPGRADE · BOSS</div>
+    <h1>Boss 美术升级方案</h1>
+    <div class="sub">已实施 · 保留 5 个 Boss 的角色设定与全部玩法数值，参考图元素 + 暗黑厚涂手绘做部分重画</div>
+    <div class="badges">
+      <span class="badge">范围 <b>5 个 Boss</b></span>
+      <span class="badge">玩法数值 <b>零改动</b></span>
+      <span class="badge">lowFx 降级 <b>保留</b></span>
+      <span class="badge">技法 <b>4 项</b></span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+<section>
+  <div class="sec-h"><span class="sec-no">01</span><h2>画风差异：现状 vs 目标</h2><span class="sec-sub">同一头骨盔甲，两种画法</span></div>
+  <div class="cmp">
+    <div class="cmp-card">
+      <div class="cmp-h"><span class="dot" style="background:var(--old)"></span><b>现状 · 平滑卡通</b><span class="tag">F/LG 渐变 + ink</span></div>
+      <div class="stage"><canvas id="cvOld" width="420" height="300"></canvas></div>
+    </div>
+    <div class="cmp-card">
+      <div class="cmp-h"><span class="dot" style="background:var(--new)"></span><b>目标 · 暗黑厚涂</b><span class="tag">色块 + 抖线 + 土色</span></div>
+      <div class="stage"><canvas id="cvNew" width="420" height="300"></canvas></div>
+    </div>
+  </div>
+  <div class="desc">
+    <div class="a"><b>现状：</b>平滑渐变过渡、完美曲线墨线、柔和点状高光、高饱和亮色。干净但偏「几何拼接」。</div>
+    <div class="b"><b>目标：</b>分层硬边色块、带抖动的粗细墨线、笔触状高光、低饱和土色。厚重、有手绘笔触。</div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-h"><span class="sec-no">02</span><h2>四项可落地技法</h2><span class="sec-sub">每个均为现有绘制函数的替换/叠加</span></div>
+  <div class="cmp">
+    <div class="cmp-card">
+      <div class="cmp-h"><span class="dot" style="background:var(--gold)"></span><b>T1 · 手绘抖动墨线</b><span class="tag">替换 ink()</span></div>
+      <div class="stage"><canvas id="cvT1" width="420" height="150"></canvas></div>
+    </div>
+    <div class="cmp-card">
+      <div class="cmp-h"><span class="dot" style="background:var(--gold)"></span><b>T2 · 分层厚涂色块</b><span class="tag">替换 F/LG</span></div>
+      <div class="stage"><canvas id="cvT2" width="420" height="150"></canvas></div>
+    </div>
+    <div class="cmp-card">
+      <div class="cmp-h"><span class="dot" style="background:var(--gold)"></span><b>T3 · 低饱和土色调色</b><span class="tag">调色映射</span></div>
+      <div class="stage"><canvas id="cvT3" width="420" height="150"></canvas></div>
+    </div>
+    <div class="cmp-card">
+      <div class="cmp-h"><span class="dot" style="background:var(--gold)"></span><b>T4 · 笔触纹理层</b><span class="tag">叠加 TEX</span></div>
+      <div class="stage"><canvas id="cvT4" width="420" height="150"></canvas></div>
+    </div>
+  </div>
+  <table>
+    <tr><th style="width:90px">技法</th><th>实现方式</th><th style="width:200px">影响范围</th></tr>
+    <tr><td><code>T1</code></td><td>轮廓按段重采样，每段加确定性抖动偏移与线宽微变；暗部/下沿线更粗</td><td>Boss 专属 <code>inkB()</code>，其它单位不变</td></tr>
+    <tr><td><code>T2</code></td><td>平滑渐变改为 3–4 层硬边色块 + 少量飞白，模拟厚涂堆叠</td><td>Boss 专属 <code>paint()</code></td></tr>
+    <tr><td><code>T3</code></td><td>亮面由暖白改暖灰、暗面冷紫加深，整体饱和度下调约 25%，偏土色</td><td>Boss 色板常量统一映射</td></tr>
+    <tr><td><code>T4</code></td><td>在 solid 区域叠加斜向短笔触纹理（确定性，不逐帧分配）</td><td>复用 <code>TEX</code> 缓存机制</td></tr>
+  </table>
+</section>
+
+<section>
+  <div class="sec-h"><span class="sec-no">03</span><h2>5 个 Boss 的重绘要点</h2><span class="sec-sub">设定保留 · 参考图元素重画</span></div>
+  <div class="boss-grid" id="bossGrid"></div>
+</section>
+
+<section>
+  <div class="sec-h"><span class="sec-no">04</span><h2>影响面与验收</h2></div>
+  <table>
+    <tr><th style="width:130px">维度</th><th>说明</th></tr>
+    <tr><td>玩法数值</td><td>生命 / 护甲 / 移速 / 召唤 / 分裂 / 赏金等全部不变，仅改 <code>renderer.js</code> 绘制代码</td></tr>
+    <tr><td>动画状态</td><td>行走 / 攻击蓄势 / 咆哮 cryK / 受击 ringK / 召唤 全部保留并适配新画法</td></tr>
+    <tr><td>性能</td><td>抖动/色块按 key 缓存，低配 <code>lowFx</code> 回退到现有平滑画法</td></tr>
+    <tr><td>可读性</td><td>保留发光眼与阵营环锚点，确保暗色 Boss 在各类地表上仍清晰可辨</td></tr>
+    <tr><td>验收</td><td>逐帧截图对比 5 个 Boss + 16 关 sim 通关回归 + e2e 存档无损</td></tr>
+  </table>
+</section>
+
+<div class="foot">《隘口守卫》· Boss 美术升级方案 · 确认后实施</div>
+</div>
+
+<script>
+const TAU=Math.PI*2;
+function h(n){const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s);}
+function rounded(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+
+/* ---------- 通用技法函数 ---------- */
+// 手绘抖动线：分段重采样 + 确定性偏移 + 线宽微变
+function handLine(ctx,pts,col,lw,seed){
+  ctx.strokeStyle=col;ctx.lineCap='round';ctx.lineJoin='round';
+  for(let i=0;i<pts.length-1;i++){
+    const a=pts[i],b=pts[i+1];
+    const n=Math.max(2,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/9));
+    ctx.beginPath();ctx.moveTo(a[0],a[1]);
+    for(let s=1;s<=n;s++){
+      const t=s/n;
+      const jx=(h(seed+i*17+s*7)-.5)*2.6,jy=(h(seed+i*31+s*13)-.5)*2.6;
+      ctx.lineTo(a[0]+(b[0]-a[0])*t+jx,a[1]+(b[1]-a[1])*t+jy);
+    }
+    ctx.lineWidth=lw*(.8+.4*h(seed+i*5));ctx.stroke();
+  }
+}
+// 厚涂多边形：分层色块 + 飞白
+function poly(ctx,pts,fill){ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
+
+/* ---------- 01 现状 vs 目标：头骨盔甲 ---------- */
+function drawHeadOld(c){
+  const g=c.createLinearGradient(120,30,300,270);
+  g.addColorStop(0,'#f2e2c0');g.addColorStop(.45,'#c8a878');g.addColorStop(1,'#5a4630');
+  c.fillStyle=g;c.beginPath();c.moveTo(150,80);c.quadraticCurveTo(210,40,270,80);c.lineTo(280,190);c.lineTo(210,240);c.lineTo(140,190);c.closePath();c.fill();
+  c.strokeStyle='#241c15';c.lineWidth=3;c.lineJoin='round';c.stroke();
+  // 角
+  c.fillStyle=g;for(const s of [-1,1]){c.beginPath();c.moveTo(210+s*55,85);c.quadraticCurveTo(210+s*120,40,210+s*100,120);c.closePath();c.fill();c.stroke();}
+  // 眼（平滑高光）
+  for(const s of [-1,1]){c.fillStyle='#1a1410';rounded(c,210+s*30-16,140,32,20,8);c.fill();c.fillStyle='#ff6a3a';rounded(c,210+s*30-8,144,16,12,6);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(210+s*30-4,148,3,0,TAU);c.fill();}
+  c.fillStyle='rgba(255,240,200,.5)';c.beginPath();c.ellipse(175,105,28,14,-.5,0,TAU);c.fill();
+}
+function drawHeadNew(c,t){
+  const bre=.5+.5*Math.sin(t*1.8);
+  // 底土色块
+  poly(c,[[150,80],[210,44],[270,80],[284,196],[210,246],[136,196]],'#6b5842');
+  // 亮面硬边块
+  poly(c,[[150,80],[210,44],[210,150],[150,168],[136,196]],'#a68a60');
+  poly(c,[[150,80],[188,58],[170,130],[142,120]],'#c4a674');
+  // 暗面冷紫块
+  poly(c,[[210,150],[270,80],[284,196],[210,246]],'#3e3040');
+  poly(c,[[240,110],[270,80],[278,180],[248,200]],'#312837');
+  // 飞白
+  c.globalAlpha=.35;c.fillStyle='#d8bd8e';for(let i=0;i<12;i++){const x=145+h(i*3)*55,y=90+h(i*7)*90;c.fillRect(x,y,8+h(i)*14,1.6);}c.globalAlpha=1;
+  // 角
+  for(const s of [-1,1]){const B=[[210+s*55,85],[210+s*118,38],[210+s*98,124]];poly(c,B,s<0?'#9a7d54':'#4a3b48');handLine(c,[...B,B[0]],'#160f0c',4.2,7+s);}
+  // 手绘抖线轮廓
+  handLine(c,[[150,80],[210,44],[270,80],[284,196],[210,246],[136,196],[150,80]],'#120c0a',5.4,3);
+  // 眼窝厚涂 + 发光眼
+  for(const s of [-1,1]){
+    poly(c,[[210+s*30-20,138],[210+s*30+18,136],[210+s*30+16,164],[210+s*30-18,162]],'#181016');
+    handLine(c,[[210+s*30-20,138],[210+s*30+18,136],[210+s*30+16,164]],'#0a0708',2.6,11+s);
+    c.fillStyle=`rgba(255,${90+Math.round(bre*60)},50,.95)`;c.beginPath();c.ellipse(210+s*30,148,9,6,0,0,TAU);c.fill();
+    c.fillStyle='#fff2c0';c.beginPath();c.arc(210+s*30-3,146,2.2,0,TAU);c.fill();
+  }
+  // 笔触高光
+  c.globalAlpha=.5;c.strokeStyle='#e6cfa0';c.lineWidth=3;c.lineCap='round';
+  for(let i=0;i<4;i++){c.beginPath();c.moveTo(154+i*9,92+i*6);c.lineTo(170+i*9,84+i*6);c.stroke();}c.globalAlpha=1;
+}
+
+/* ---------- 02 四技法演示 ---------- */
+function t1(c){
+  const pts=[[40,40],[130,30],[220,52],[300,36],[380,58]];
+  c.strokeStyle='#241c15';c.lineWidth=3;c.lineJoin='round';c.beginPath();c.moveTo(40,90);pts.forEach(p=>c.lineTo(p[0],p[1]+40));c.stroke();
+  handLine(c,pts.map(p=>[p[0],p[1]+92]),'#120c0a',5.2,2);
+  c.fillStyle='#9c8f7f';c.font='11px monospace';c.fillText('平滑',40,138);c.fillText('抖动厚线',40,60);
+}
+function t2(c){
+  const g=c.createLinearGradient(30,20,200,130);g.addColorStop(0,'#d8b98a');g.addColorStop(1,'#4a3a2a');
+  c.fillStyle=g;rounded(c,30,20,180,100,12);c.fill();
+  poly(c,[[250,20],[380,20],[380,120],[250,120]],'#6b5842');
+  poly(c,[[250,20],[330,20],[300,120],[250,120]],'#a68a60');
+  poly(c,[[300,20],[380,20],[380,120],[316,120]],'#3e3040');
+  c.globalAlpha=.3;c.fillStyle='#d8bd8e';for(let i=0;i<10;i++)c.fillRect(255+h(i*5)*118,26+h(i*9)*88,16,2);c.globalAlpha=1;
+  c.fillStyle='#9c8f7f';c.font='11px monospace';c.fillText('渐变',34,140);c.fillText('色块+飞白',254,140);
+}
+function t3(c){
+  const cols=[['#f4d97a','#8a5a24'],['#e8b84b','#5a3f20']];
+  ['#5fc9e0','#7fc27a','#e86a4a'].forEach((v,i)=>{c.fillStyle=v;rounded(c,30+i*44,30,36,80,6);c.fill();});
+  ['#6a8a80','#7d8f63','#a34e38'].forEach((v,i)=>{c.fillStyle=v;rounded(c,230+i*52,30,42,80,6);c.fill();});
+  c.fillStyle='#9c8f7f';c.font='11px monospace';c.fillText('高饱和',40,132);c.fillText('低饱和土色',240,132);
+  c.fillStyle='#6b5c4a';c.font='11px monospace';c.fillText('→',190,78);
+}
+function t4(c){
+  c.fillStyle='#6b5842';rounded(c,30,20,170,105,10);c.fill();
+  c.globalAlpha=.35;c.strokeStyle='#d8bd8e';c.lineWidth=3;c.lineCap='round';
+  for(let i=0;i<16;i++){const x=34+h(i*3)*150,y=26+h(i*7)*92;c.beginPath();c.moveTo(x,y);c.lineTo(x+12,y-7);c.stroke();}
+  c.globalAlpha=1;
+  c.fillStyle='#9c8f7f';c.font='11px monospace';c.fillText('纯色填充',34,140);c.fillText('+ 斜向短笔触',214,140);
+  c.fillStyle='#8a6d2c';c.font='11px monospace';c.fillText('→',190,78);
+}
+
+/* ---------- 03 Boss 头像 ---------- */
+function drawAvatar(c,type){
+  c.clearRect(0,0,88,88);
+  const P={boss:['#a06a56','#6b4040'],warlord:['#8a4a3a','#3a2426'],titan:['#b0703a','#5a2c1c'],idol:['#7d8f63','#4a5a3a'],idolEcho:['#9aa088','#5d6e46']}[type];
+  poly(c,[[18,72],[20,34],[44,18],[68,34],[70,72]],P[1]);
+  poly(c,[[18,72],[20,34],[44,18],[44,72]],P[0]);
+  poly(c,[[20,34],[44,18],[68,34],[44,42]],'#c4a674');
+  poly(c,[[44,42],[68,34],[70,72],[44,72]],'#3e3040');
+  handLine(c,[[18,72],[20,34],[44,18],[68,34],[70,72],[18,72]],'#120c0a',3.2,type.length);
+  if(type==='boss'||type==='warlord'){for(const s of [-1,1]){const B=[[44+s*18,26],[44+s*34,10],[44+s*28,40]];poly(c,B,'#a68a60');handLine(c,[...B,B[0]],'#120c0a',2.4,s+3);}}
+  if(type==='titan'){poly(c,[[22,40],[44,46],[22,56]],'#ff9a3d');poly(c,[[66,40],[44,46],[66,56]],'#ff9a3d');}
+  if(type==='idol'||type==='idolEcho'){poly(c,[[36,44],[52,44],[48,60],[40,60]],'#c9f27a');}
+  for(const s of [-1,1]){c.fillStyle=type==='idol'?'#c9f27a':'#ff7a3a';c.beginPath();c.ellipse(44+s*10,40,4,3,0,0,TAU);c.fill();}
+}
+
+/* ---------- 渲染 ---------- */
+const cvO=document.getElementById('cvOld').getContext('2d');drawHeadOld(cvO);
+const cvN=document.getElementById('cvNew').getContext('2d');
+t1(document.getElementById('cvT1').getContext('2d'));
+t2(document.getElementById('cvT2').getContext('2d'));
+t3(document.getElementById('cvT3').getContext('2d'));
+t4(document.getElementById('cvT4').getContext('2d'));
+
+const BOSSES=[
+  ['boss','巨像','Colossus','棕红岩肤 + 铁甲胸带 + 背棘 + 巨拳','参考钟楼石巨人：胸口大圆石盘（12 刻度 + 指针）；兽人弯角 + 铆钉铁额箍；躯干/指节加斜排线'],
+  ['warlord','战争领主','Warlord','黑红重甲 + 尖刺肩 + 骨角盔 + 巨斩斧','参考角盔盾卫：左臂圆木盾（铁缘铆钉 + 布补丁 + 月牙纹）；维京狼皮毛领；鼻梁护铁；甲面排线'],
+  ['titan','熔岩泰坦','Lava Titan','黑曜岩壳 + 熔岩脉 + 熔核胸腔 + 巨爪','参考骨龙：背部残破黑曜翼（破膜 + 余烬脉）；骨色岩肋 5 道环抱熔核；后掠弯角'],
+  ['idol','缚魂巨像','Soul Idol','苔石图腾 + 骨面具 + 缚魂核 + 锁链','参考鹿角骨面图腾：头顶枯木鹿角 + 角挂绿魂提灯；参考牢笼灯幽灵：龛口 4 竖栅 + 铁箍'],
+  ['idolEcho','缚魂残像','Idol Echo','断柱残面 + 飘浮碎石 + 魂尾','参考鹿角图腾残片：面具残断鹿角；参考牢笼灯幽灵：飘浮残破魂灯（断笼 + 绿焰）'],
+];
+const grid=document.getElementById('bossGrid');
+BOSSES.forEach(([id,name,en,set,up])=>{
+  const d=document.createElement('div');d.className='boss';
+  d.innerHTML=`<div class="av"><canvas width="88" height="88"></canvas></div>
+    <div><h3>${name}</h3><div class="en">${en}</div><p><b>设定保留：</b>${set}</p><p><b>画风升级：</b>${up}</p></div>`;
+  grid.appendChild(d);drawAvatar(d.querySelector('canvas').getContext('2d'),id);
+});
+
+function loop(ts){const t=ts/1000;cvN.clearRect(0,0,420,300);drawHeadNew(cvN,t);requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

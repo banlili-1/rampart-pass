@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>隘口守卫 · Boss 美术重画实机验收</title>
+<style>
+  html,body{margin:0;background:#15110d;color:#e8ddc8;font-family:"Microsoft YaHei",sans-serif}
+  h3{margin:10px 14px 4px;font-size:14px;color:#ffdf9a;letter-spacing:.06em}
+  .hint{margin:2px 14px 8px;font-size:12px;color:#9c8f7f}
+  canvas{display:block;margin:0 14px 12px;width:1560px;height:auto;border:2px solid #3a3128;border-radius:8px;background:#6f9a58}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin:0 14px 12px}
+  button{background:#2a2219;color:#ffdf9a;border:1px solid #6b5730;border-radius:5px;padding:6px 10px;font-size:12px;cursor:pointer}
+  button.on{background:#6b5730;color:#fff6d8}
+</style>
+</head>
+<body>
+<h3>Boss 美术重画 · 真实 Renderer 实机（5 Boss）</h3>
+<div class="hint">?state=idle|wind|slam|cry 控制姿态；?low=1 验证 lowFx 降级；?only=boss|warlord|titan|idol|idolEcho 单 Boss 放大。参考图元素：巨像=钟楼石盘+弯角铁箍 / 领主=圆木盾+毛领+鼻梁铁 / 泰坦=骨龙翼+岩肋 / 巨型=鹿角+魂灯 / 残像=断角+魂灯</div>
+<div class="row" id="ctl"></div>
+<canvas id="cv" width="1560" height="470"></canvas>
+<script type="module">
+import { ENEMIES, CELL } from '../js/config.js';
+import { Renderer } from '../js/renderer.js';
+
+const params = new URLSearchParams(location.search);
+const LOW = params.get('low') === '1';
+const STATE = params.get('state') || 'idle';
+const ONLY = params.get('only');
+const T = 3.2;
+
+window.addEventListener('error', ev => {
+  document.title = 'ERR: ' + (ev.message || ev.error);
+  const p = document.createElement('pre'); p.style.color = '#ff8a80';
+  p.textContent = 'ERR: ' + (ev.message || ev.error) + '\n' + (ev.error && ev.error.stack || '');
+  document.body.appendChild(p);
+});
+
+for (const st of ['idle', 'wind', 'slam', 'cry']) {
+  const b = document.createElement('button');
+  b.textContent = st + (st === STATE ? ' ●' : '');
+  b.className = st === STATE ? 'on' : '';
+  b.onclick = () => { const q = new URLSearchParams(location.search); q.set('state', st); location.search = q.toString(); };
+  document.getElementById('ctl').appendChild(b);
+}
+
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const off = document.createElement('canvas'); off.width = 2048; off.height = 768;
+const r = new Renderer(off);
+if (LOW) r._setLowFx(true);
+
+function grass(W, H) {
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#9cc47a'); g.addColorStop(0.55, '#86b566'); g.addColorStop(1, '#719f5c');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(120,92,56,.42)';
+  ctx.fillRect(0, H * 0.45, W, H * 0.15);
+}
+function label(text, px, py, size) {
+  ctx.fillStyle = '#22301c';
+  ctx.font = 'bold ' + (size || 15) + 'px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, px, py);
+}
+
+const LIST = [['boss', '巨像'], ['warlord', '战争领主'], ['titan', '熔岩泰坦'], ['idol', '缚魂巨像'], ['idolEcho', '缚魂残像']];
+function mkEnemy(type, i) {
+  const def = ENEMIES[type];
+  return {
+    id: 900 + i, type, def,
+    x: (88 + i * 150) / CELL, y: 122 / CELL,
+    hp: def.hp * (STATE === 'cry' ? 0.7 : 0.88), maxHp: def.hp,
+    dist: 12 + i * 0.8, burn: [], stunUntil: 0, flash: 0,
+    summonIdx: type === 'boss' ? 1 : 0,
+    healTimer: 5, meleeTimer: 1, engagedBy: null, dead: false, leaked: false,
+    slowUntil: 0, hasteUntil: 0,
+  };
+}
+function pose(e) {
+  if (STATE === 'wind') { e.engagedBy = { alive: true, x: e.x + 0.6, y: e.y + 0.04 }; e.meleeTimer = 0.12; }
+  else if (STATE === 'slam') { e.engagedBy = { alive: true, x: e.x + 0.6, y: e.y + 0.04 }; e.meleeTimer = 0.92; }
+}
+function drawOne(e, type) {
+  if (STATE === 'cry') {
+    r.drawEnemy(ctx, e, T);
+    e.summonIdx = (e.summonIdx || 0) + 1;
+    r.drawEnemy(ctx, e, T);
+  } else {
+    r.drawEnemy(ctx, e, T);
+  }
+}
+
+if (ONLY) {
+  const idx = LIST.findIndex(([t]) => t === ONLY);
+  const type = idx >= 0 ? LIST[idx][0] : LIST[0][0];
+  const name = LIST[idx >= 0 ? idx : 0][1];
+  cv.width = 1000; cv.height = 640;
+  cv.style.width = '1000px';
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  grass(1000, 640);
+  const Z = 4.4;
+  ctx.setTransform(Z, 0, 0, Z, 0, 0);
+  const e = mkEnemy(type, idx);
+  e.x = (500 / Z) / CELL; e.y = (352 / Z) / CELL;
+  pose(e);
+  try { drawOne(e, type); } catch (err) { document.title = 'ERR drawEnemy ' + type + ': ' + err.message; console.error(err); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  label(name + ' · ' + STATE + (LOW ? ' · lowFx' : ''), 500, 34, 22);
+  document.title = 'OK ' + type + ' ' + STATE + (LOW ? ' low' : '');
+} else {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  grass(cv.width, cv.height);
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  LIST.forEach(([type, name], i) => {
+    const e = mkEnemy(type, i);
+    pose(e);
+    try { drawOne(e, type); } catch (err) { document.title = 'ERR drawEnemy ' + type + ': ' + err.message; console.error(err); }
+    label(name + ' · ' + STATE, 88 + i * 150, 26);
+  });
+  document.title = 'OK ' + STATE + (LOW ? ' low' : '');
+}
+</script>
+</body>
+</html>
